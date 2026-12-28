@@ -37,6 +37,9 @@ interface MedicationDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertLogs(items: List<DoseLogEntity>)
 
+    @Query("UPDATE dose_logs SET status = 'TAKEN' WHERE id = :logId")
+    suspend fun markLogTaken(logId: String)
+
     @Query("DELETE FROM dose_logs WHERE medicationId IN (SELECT id FROM medications WHERE elderId = :elderId)")
     suspend fun deleteLogsForElder(elderId: String)
 
