@@ -4,6 +4,8 @@ The Android client turns Vietnamese response text into speech locally, so this
 service neither needs a cloud TTS credential nor returns synthesized audio.
 """
 
+from typing import Annotated
+
 from fastapi import APIRouter, File, Form, Header, HTTPException, UploadFile, status
 
 from app.models.ecapa import EcapaTDNN, ModelUnavailableError
@@ -34,9 +36,9 @@ def llm_provider() -> LLMService:
 
 @router.post("/")
 async def voice_query(
-    audio: UploadFile = File(...),
-    enrolled_speakers: str = Form("[]"),
-    x_user_id: str | None = Header(None),
+    audio: Annotated[UploadFile, File()],
+    enrolled_speakers: Annotated[str, Form()] = "[]",
+    x_user_id: Annotated[str | None, Header()] = None,
 ):
     try:
         speakers = parse_enrolled_speakers(enrolled_speakers)

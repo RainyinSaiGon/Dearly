@@ -2,4 +2,6 @@
 
 httpx>=0.27.0,<1.0.0
 pytest>=8.0.0,<9.0.0
-ruff>=0.8.0,<1.0.0
+pytest-asyncio>=0.24.0,<1.0.0
+# Pinned, because new releases add default rules that fail CI without a code change.
+ruff==0.17.8

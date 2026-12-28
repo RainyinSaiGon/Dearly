@@ -106,6 +106,18 @@ Cleartext traffic is enabled only for debug builds. Release builds require an HT
 .\gradlew.bat assembleRelease -PDEARLY_RELEASE_API_BASE_URL=https://api.example.com/api/v1/
 ```
 
+## Voice request limits
+
+Limits are counted in Redis, and requests over them get `429` with `Retry-After`. Audio is limited to 2 MB; larger uploads get `413`.
+
+| Client | Limit |
+|---|---|
+| Signed out, per IP address | 10 a minute, 200 a day |
+| Signed out, everyone together | `VOICE_PUBLIC_DAILY_LIMIT` a day (default 2000, `0` turns it off for signed-out users) |
+| Signed in, per user | 30 a minute, 1000 a day |
+
+If the API runs behind a load balancer or reverse proxy, set `TRUSTED_PROXIES` to its IP addresses or CIDR ranges, separated by commas. Without it, everyone behind the proxy shares one limit. Never list addresses that clients can use directly.
+
 ## Trade-offs
 
 - This is a pragmatic microservice split: API, notification worker, and AI service. Splitting every domain into its own deployable service would add distributed transactions and operational overhead without helping the current project scale.

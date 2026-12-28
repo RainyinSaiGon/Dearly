@@ -338,13 +338,12 @@ class DearlyViewModel @Inject constructor(
                 error = result.speechWarning
             )
         } catch (error: HttpException) {
-            if (error.code() == 422) {
-                _uiState.value = _uiState.value.copy(
-                    error = "Dearly chưa nghe rõ giọng nói. Bác hãy kiểm tra micro rồi nói gần hơn nhé."
-                )
-            } else {
-                throw error
+            val message = when (error.code()) {
+                422 -> "Dearly chưa nghe rõ giọng nói. Bác hãy kiểm tra micro rồi nói gần hơn nhé."
+                429 -> "Dearly đang nhận quá nhiều câu hỏi. Bác hãy thử lại sau, hoặc đăng nhập để tiếp tục nhé."
+                else -> throw error
             }
+            _uiState.value = _uiState.value.copy(error = message)
         } finally {
             audio.delete()
         }

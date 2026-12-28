@@ -15,9 +15,9 @@ import argparse
 import hashlib
 import re
 from collections import defaultdict
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Iterable
-
+from typing import Any
 
 DEFAULT_DATASET = "hustep-lab/VoxVietnam-Dataset"
 DEFAULT_TRAIN_SPLIT = "train_small"

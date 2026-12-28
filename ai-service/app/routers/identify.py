@@ -1,7 +1,7 @@
 """One-to-many ECAPA speaker identification."""
 
 import json
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 
@@ -28,7 +28,7 @@ def model_provider() -> EcapaTDNN:
 def parse_enrolled_speakers(serialized: str) -> list[dict[str, Any]]:
     parsed = json.loads(serialized)
     if not isinstance(parsed, list):
-        raise ValueError("enrolled_speakers must be a list")
+        raise InvalidEmbeddingError("enrolled_speakers must be a list")
     speakers = []
     dimension = None
     for item in parsed:
@@ -42,8 +42,8 @@ def parse_enrolled_speakers(serialized: str) -> list[dict[str, Any]]:
 
 @router.post("/")
 async def identify_speaker(
-    audio: UploadFile = File(...),
-    enrolled_speakers: str = Form(...),
+    audio: Annotated[UploadFile, File()],
+    enrolled_speakers: Annotated[str, Form()],
 ):
     try:
         speakers = parse_enrolled_speakers(enrolled_speakers)

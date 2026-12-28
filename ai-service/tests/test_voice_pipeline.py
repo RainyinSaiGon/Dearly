@@ -1,6 +1,7 @@
 import json
 import subprocess
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,8 +9,8 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.models.ecapa import EcapaTDNN, InvalidEmbeddingError
 from app.routers import enroll, identify, query, verify
-from app.services.asr import NoSpeechDetectedError
 from app.services import audio as audio_service
+from app.services.asr import NoSpeechDetectedError
 from app.services.llm import LLMService, safe_display_transcript
 from train.eval import compute_metrics, compute_top1_accuracy, generate_trials
 
@@ -141,6 +142,8 @@ def test_query_runs_full_non_authoritative_pipeline(fake_model, monkeypatch):
     assert body["response_text"] == "Bác vui lòng xác minh giọng nói."
     assert "response_audio_base64" not in body
     assert body["raw_transcript"]
+
+
 @pytest.mark.asyncio
 async def test_local_intent_policy_cannot_be_weakened_by_missing_openai(monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
@@ -180,7 +183,7 @@ def test_trial_generation_caps_imbalanced_pairs(tmp_path):
 
 def test_sid_top1_accuracy(tmp_path):
     class VectorModel:
-        vectors = {
+        vectors: ClassVar[dict[str, list[float]]] = {
             "a-enroll.wav": [1.0, 0.0],
             "a-query.wav": [0.9, 0.1],
             "b-enroll.wav": [0.0, 1.0],

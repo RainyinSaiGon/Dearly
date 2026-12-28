@@ -20,7 +20,6 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-
 INPUT_ROOT = Path("/kaggle/input")
 WORKING_ROOT = Path("/kaggle/working")
 BUNDLE_INPUT_ROOT = INPUT_ROOT / "dearly-ecapa-offline-bundle"

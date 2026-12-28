@@ -1,14 +1,16 @@
 """Extract an ECAPA embedding for one enrollment phrase."""
 
+from typing import Annotated
+
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 
 from app.models.ecapa import EcapaTDNN, ModelUnavailableError
+from app.services.asr import ASRService, ASRUnavailableError, NoSpeechDetectedError
 from app.services.audio import (
     AudioValidationError,
     remove_temporary_audio,
     save_uploaded_audio,
 )
-from app.services.asr import ASRService, ASRUnavailableError, NoSpeechDetectedError
 
 router = APIRouter()
 IMPLEMENTED = True
@@ -24,8 +26,8 @@ def asr_provider() -> ASRService:
 
 @router.post("/")
 async def enroll_speaker(
-    audio: UploadFile = File(...),
-    phrase_index: int = Form(...),
+    audio: Annotated[UploadFile, File()],
+    phrase_index: Annotated[int, Form()],
 ):
     if phrase_index not in range(5):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "phrase_index must be between 0 and 4")

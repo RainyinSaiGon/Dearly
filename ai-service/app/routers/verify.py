@@ -1,6 +1,7 @@
 """One-to-one ECAPA speaker verification."""
 
 import json
+from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 
@@ -26,8 +27,8 @@ def model_provider() -> EcapaTDNN:
 
 @router.post("/")
 async def verify_speaker(
-    audio: UploadFile = File(...),
-    enrollment_embedding: str = Form(...),
+    audio: Annotated[UploadFile, File()],
+    enrollment_embedding: Annotated[str, Form()],
 ):
     try:
         enrolled = validate_embedding(json.loads(enrollment_embedding))
