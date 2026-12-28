@@ -70,20 +70,8 @@ func (s *Service) CreateSession(ctx context.Context, firebaseIDToken, requestedR
 		return nil, fmt.Errorf("%w: %v", ErrInvalidToken, err)
 	}
 
-	phone := claimString(token.Claims, "phone_number")
-	email := claimString(token.Claims, "email")
-	name := claimString(token.Claims, "name")
-	avatar := claimString(token.Claims, "picture")
-	if name == "" {
-		switch {
-		case phone != "":
-			name = phone
-		case email != "":
-			name = strings.Split(email, "@")[0]
-		default:
-			name = "Dearly user"
-		}
-	}
+	identity := identityFromClaims(token.Claims)
+	phone, email, name, avatar := identity.phone, identity.email, identity.name, identity.avatar
 	if user, err := s.findExistingUser(ctx, token.UID, phone, email); err == nil {
 		session, err := s.issueSession(ctx, user)
 		if err != nil {
@@ -230,6 +218,35 @@ func (s *Service) getUser(ctx context.Context, userID string) (User, error) {
 		return User{}, fmt.Errorf("get user: %w", err)
 	}
 	return user, nil
+}
+
+type firebaseIdentity struct {
+	phone, email, name, avatar string
+}
+
+// identityFromClaims reads the profile from a validated Firebase token. An
+// email the user has not proven they own is dropped, because emails are used to
+// link accounts and are unique. Firebase only issues verified phone numbers.
+func identityFromClaims(claims map[string]interface{}) firebaseIdentity {
+	identity := firebaseIdentity{
+		phone:  claimString(claims, "phone_number"),
+		name:   claimString(claims, "name"),
+		avatar: claimString(claims, "picture"),
+	}
+	if verified, _ := claims["email_verified"].(bool); verified {
+		identity.email = claimString(claims, "email")
+	}
+	if identity.name == "" {
+		switch {
+		case identity.phone != "":
+			identity.name = identity.phone
+		case identity.email != "":
+			identity.name = strings.Split(identity.email, "@")[0]
+		default:
+			identity.name = "Dearly user"
+		}
+	}
+	return identity
 }
 
 func claimString(claims map[string]interface{}, name string) string {
