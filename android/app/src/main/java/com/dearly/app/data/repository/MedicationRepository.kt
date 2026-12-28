@@ -1,5 +1,6 @@
 package com.dearly.app.data.repository
 
+import android.util.Log
 import androidx.room.withTransaction
 import com.dearly.app.data.local.DearlyDatabase
 import com.dearly.app.data.local.DoseLogEntity
@@ -13,6 +14,7 @@ import com.dearly.app.domain.model.MedicationLog
 import com.dearly.app.domain.model.Medication
 import com.dearly.app.domain.model.NewMedication
 import com.google.gson.Gson
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -105,6 +107,15 @@ class MedicationRepository @Inject constructor(
 
     suspend fun markTaken(elderId: String?, log: MedicationLog, verificationGrant: String) {
         api.markTaken(log.medicationId, verificationGrant, DoseRequest(elderId, log.scheduledTime))
-        refresh(elderId)
+        dao.markLogTaken(log.id)
+        // The dose is saved at this point. A failed refresh must not look like a
+        // failed confirmation, because the elder might take the dose again.
+        try {
+            refresh(elderId)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w("MedicationRepository", "Dose saved, but the schedule was not refreshed", error)
+        }
     }
 }
