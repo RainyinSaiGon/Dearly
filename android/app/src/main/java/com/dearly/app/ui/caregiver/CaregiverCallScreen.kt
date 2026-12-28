@@ -46,7 +46,7 @@ import com.dearly.app.domain.model.CallMethod
 import com.dearly.app.domain.model.Contact
 import com.dearly.app.domain.model.NewContact
 
-private val CallForest = Color(0xFF174D3B)
+private val CallBlue = Color(0xFF294EC6)
 
 @Composable
 fun CaregiverCallScreen(
@@ -63,16 +63,16 @@ fun CaregiverCallScreen(
     var editing by remember { mutableStateOf<Contact?>(null) }
     var deleting by remember { mutableStateOf<Contact?>(null) }
     var adding by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().background(Color(0xFFFCFCF9))) {
+    Column(Modifier.fillMaxSize().background(Color(0xFFF6F7FD))) {
         CaregiverHeader(shadowElevation = 5.dp)
         Column(Modifier.weight(1f).padding(horizontal = 22.dp, vertical = 18.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Danh sách gọi", color = CallForest, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("Danh sách gọi", color = CallBlue, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 Button(
                     onClick = { adding = true },
                     enabled = !busy,
-                    colors = ButtonDefaults.buttonColors(containerColor = CallForest)
+                    colors = ButtonDefaults.buttonColors(containerColor = CallBlue)
                 ) {
                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(5.dp))
@@ -86,8 +86,8 @@ fun CaregiverCallScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Icon(Icons.Outlined.PersonOutline, null, tint = Color(0xFF8A9692), modifier = Modifier.size(44.dp))
-                    Text("Chưa có liên hệ", color = Color(0xFF66736F), modifier = Modifier.padding(top = 10.dp))
+                    Icon(Icons.Outlined.PersonOutline, null, tint = Color(0xFF506080), modifier = Modifier.size(44.dp))
+                    Text("Chưa có liên hệ", color = Color(0xFF506080), modifier = Modifier.padding(top = 10.dp))
                 }
             } else {
                 LazyColumn(
@@ -157,15 +157,15 @@ private fun ContactRow(contact: Contact, onEdit: () -> Unit, onDelete: () -> Uni
             Modifier.fillMaxWidth().padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(color = Color(0xFF287054), shape = CircleShape, modifier = Modifier.size(44.dp)) {
+            Surface(color = Color(0xFF294EC6), shape = CircleShape, modifier = Modifier.size(44.dp)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Text(initials(contact.fullName), color = Color.White, fontWeight = FontWeight.Bold)
                 }
             }
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(contact.nickname.ifBlank { contact.fullName }, fontWeight = FontWeight.Bold, color = Color(0xFF24322F))
-                Text(contact.fullName, color = Color(0xFF66736F), fontSize = 12.sp)
-                Text(contact.phoneNumber, color = Color(0xFF8A9692), fontSize = 12.sp)
+                Text(contact.nickname.ifBlank { contact.fullName }, fontWeight = FontWeight.Bold, color = Color(0xFF162750))
+                Text(contact.fullName, color = Color(0xFF506080), fontSize = 12.sp)
+                Text(contact.phoneNumber, color = Color(0xFF506080), fontSize = 12.sp)
             }
             IconButton(onClick = onEdit) {
                 Icon(Icons.Outlined.MoreHoriz, contentDescription = "Sửa liên hệ")
@@ -194,7 +194,7 @@ private fun ContactEditorDialog(
     val valid = fullName.isNotBlank() && phone.isNotBlank()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Thêm liên hệ" else "Sửa liên hệ", color = CallForest) },
+        title = { Text(if (initial == null) "Thêm liên hệ" else "Sửa liên hệ", color = CallBlue) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(nickname, { nickname = it }, label = { Text("Tên gọi thân mật") }, singleLine = true)
@@ -215,7 +215,7 @@ private fun ContactEditorDialog(
                     onSave(NewContact(nickname, fullName, phone, relationship, method))
                 },
                 enabled = valid,
-                colors = ButtonDefaults.buttonColors(containerColor = CallForest)
+                colors = ButtonDefaults.buttonColors(containerColor = CallBlue)
             ) { Text("Lưu") }
         },
         dismissButton = { OutlinedButton(onClick = onDismiss) { Text("Hủy") } }

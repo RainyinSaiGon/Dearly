@@ -1,23 +1,29 @@
 package com.dearly.app.ui.caregiver
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Medication
-import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -40,8 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dearly.app.domain.model.Medication
 import com.dearly.app.domain.model.NewMedication
-
-private val MedicineForest = Color(0xFF174D3B)
+import com.dearly.app.ui.components.*
+import com.dearly.app.ui.slotError
 
 @Composable
 fun CaregiverMedicationScreen(
@@ -58,30 +64,32 @@ fun CaregiverMedicationScreen(
     var adding by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Medication?>(null) }
     var deleting by remember { mutableStateOf<Medication?>(null) }
-    Column(Modifier.fillMaxSize().background(Color(0xFFFCFCF9))) {
-        CaregiverHeader()
-        Column(Modifier.weight(1f).padding(horizontal = 22.dp, vertical = 16.dp)) {
+    Column(Modifier.fillMaxSize().background(Paper)) {
+        CaregiverHeader(color = Paper)
+        Column(Modifier.weight(1f).padding(horizontal = 18.dp, vertical = 10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Danh sách thuốc", color = MedicineForest, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.weight(1f))
+                Text("Tủ thuốc", Modifier.weight(1f), color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                 Button(
+                    modifier = Modifier.heightIn(min = 50.dp),
                     onClick = { adding = true },
                     enabled = !busy,
-                    colors = ButtonDefaults.buttonColors(containerColor = MedicineForest)
+                    colors = ButtonDefaults.buttonColors(containerColor = Blue, contentColor = Color.White)
                 ) {
                     Icon(Icons.Outlined.Add, null, modifier = Modifier.size(18.dp))
-                    Text("Thêm", modifier = Modifier.padding(start = 5.dp))
+                    Text("Thêm thuốc", modifier = Modifier.padding(start = 5.dp))
                 }
             }
-            error?.let { Text(it, color = Color(0xFFC62828), fontSize = 13.sp) }
-            if (medications.isEmpty()) {
+            Text("${medications.size} loại thuốc  ·  Giờ Việt Nam", Modifier.padding(vertical = 6.dp),
+                color = Muted, fontSize = 16.sp)
+            error?.let { Text(it, color = Color(0xFFC62828), fontSize = 16.sp) }
+            if (medications.isEmpty() && error == null) {
                 Column(
                     Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Icon(Icons.Outlined.Medication, null, tint = Color(0xFF8A9692), modifier = Modifier.size(44.dp))
-                    Text("Chưa có lịch thuốc", color = Color(0xFF66736F), modifier = Modifier.padding(top = 10.dp))
+                    Icon(Icons.Outlined.Medication, null, tint = Color(0xFF637CD9), modifier = Modifier.size(44.dp))
+                    Text(if (busy) "Đang tải lịch…" else "Chưa có lịch thuốc", color = Muted, modifier = Modifier.padding(top = 10.dp))
                 }
             } else {
                 LazyColumn(
@@ -89,7 +97,7 @@ fun CaregiverMedicationScreen(
                     modifier = Modifier.padding(top = 14.dp)
                 ) {
                     items(medications, key = Medication::id) { medication ->
-                        MedicationRow(medication, { editing = medication }, { deleting = medication })
+                        MedicationRow(medication, !busy, { editing = medication }, { deleting = medication })
                     }
                 }
             }
@@ -120,7 +128,7 @@ fun CaregiverMedicationScreen(
             confirmButton = {
                 Button(
                     onClick = { onDelete(medication.id); deleting = null },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828), contentColor = Color.White)
                 ) { Text("Xóa") }
             },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Hủy") } }
@@ -129,23 +137,33 @@ fun CaregiverMedicationScreen(
 }
 
 @Composable
-private fun MedicationRow(medication: Medication, onEdit: () -> Unit, onDelete: () -> Unit) {
-    Surface(color = Color.White, shape = RoundedCornerShape(8.dp), shadowElevation = 1.dp) {
+@OptIn(ExperimentalLayoutApi::class)
+private fun MedicationRow(medication: Medication, enabled: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
+    Surface(color = Color.White, shape = RoundedCornerShape(20.dp), shadowElevation = 1.dp) {
         Column(Modifier.fillMaxWidth().padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(medication.name, color = Color(0xFF24322F), fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Text(medication.dosage, color = Color(0xFF66736F), fontSize = 13.sp)
+                Box(Modifier.padding(end = 10.dp).size(44.dp).background(Sky, CircleShape),
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.Medication, null, tint = AlertInk)
                 }
-                IconButton(onClick = onEdit) { Icon(Icons.Outlined.MoreHoriz, "Sửa thuốc") }
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Outlined.DeleteOutline, "Xóa thuốc", tint = Color(0xFFC62828))
+                Column(Modifier.weight(1f)) {
+                    Text(medication.name, color = Ink, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                    Text(medication.dosage, color = Muted, fontSize = 16.sp)
+                }
+                IconButton(enabled = enabled, onClick = onEdit) { Icon(Icons.Outlined.Edit, "Sửa ${medication.name}", tint = Blue) }
+                IconButton(enabled = enabled, onClick = onDelete) {
+                    Icon(Icons.Outlined.DeleteOutline, "Xóa ${medication.name}", tint = Color(0xFFC62828))
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            FlowRow(modifier = Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 medication.timeSlots.forEach { time ->
-                    Surface(color = Color(0xFFE1F0E9), shape = RoundedCornerShape(6.dp)) {
-                        Text(time, color = MedicineForest, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+                    Surface(color = Wash, shape = RoundedCornerShape(12.dp)) {
+                        Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Schedule, null, Modifier.size(17.dp), tint = Blue)
+                            Text(time, Modifier.padding(start = 5.dp), fontSize = 16.sp, color = Blue,
+                                fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }
@@ -162,34 +180,36 @@ private fun MedicationEditorDialog(
     var name by remember(initial) { mutableStateOf(initial?.name.orEmpty()) }
     var dosage by remember(initial) { mutableStateOf(initial?.dosage.orEmpty()) }
     var notes by remember(initial) { mutableStateOf(initial?.notes.orEmpty()) }
-    var slots by remember(initial) { mutableStateOf(initial?.timeSlots ?: listOf("07:00")) }
+    var slots by remember(initial) { mutableStateOf(initial?.timeSlots?.takeIf { it.isNotEmpty() } ?: listOf("")) }
+    val errors = slots.map { slotError(it, slots) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Thêm thuốc" else "Sửa lịch thuốc", color = MedicineForest) },
+        title = { Text(if (initial == null) "Thêm thuốc" else "Sửa lịch thuốc") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text("Tên thuốc") }, singleLine = true)
                 OutlinedTextField(dosage, { dosage = it }, label = { Text("Liều lượng") }, singleLine = true)
+                Text("Giờ Việt Nam · Mỗi giờ chỉ nhập một lần.")
                 slots.forEachIndexed { index, value ->
                     OutlinedTextField(
                         value,
                         { updated -> slots = slots.toMutableList().also { it[index] = updated } },
                         label = { Text("Giờ ${index + 1} (HH:mm)") },
                         singleLine = true,
+                        isError = errors[index] != null && value.isNotBlank(),
+                        supportingText = { Text(errors[index].orEmpty()) },
                         trailingIcon = {
                             if (slots.size > 1) {
-                                Icon(
-                                    Icons.Outlined.DeleteOutline,
-                                    "Xóa giờ",
-                                    modifier = Modifier.clickable {
-                                        slots = slots.toMutableList().also { it.removeAt(index) }
-                                    }
-                                )
+                                IconButton(onClick = {
+                                    slots = slots.toMutableList().also { it.removeAt(index) }
+                                }) {
+                                    Icon(Icons.Outlined.DeleteOutline, "Xóa giờ ${index + 1}")
+                                }
                             }
                         }
                     )
                 }
-                TextButton(onClick = { if (slots.size < 5) slots = slots + "07:00" }) {
+                TextButton(enabled = slots.size < 12, onClick = { slots = slots + "" }) {
                     Icon(Icons.Outlined.Add, null)
                     Text("Thêm giờ")
                 }
@@ -198,9 +218,9 @@ private fun MedicationEditorDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onSave(NewMedication(name, dosage, slots, notes.ifBlank { null })) },
-                enabled = name.isNotBlank() && slots.all { it.matches(Regex("\\d{2}:\\d{2}")) },
-                colors = ButtonDefaults.buttonColors(containerColor = MedicineForest)
+                onClick = { onSave(NewMedication(name.trim(), dosage, slots.sorted(), notes.ifBlank { null })) },
+                enabled = name.isNotBlank() && slots.size in 1..12 && errors.all { it == null },
+                colors = ButtonDefaults.buttonColors(containerColor = Blue, contentColor = Color.White)
             ) { Text("Lưu") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Hủy") } }
