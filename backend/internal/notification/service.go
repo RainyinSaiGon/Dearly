@@ -9,16 +9,24 @@ import (
 	"time"
 
 	"firebase.google.com/go/v4/messaging"
+	"github.com/dearly/backend/pkg/appclock"
 	"github.com/dearly/backend/pkg/events"
+)
+
+// The Android app creates channels with these IDs.
+const (
+	reminderChannel = "medication_reminders"
+	familyChannel   = "family_updates"
 )
 
 type Service struct {
 	db        *sql.DB
 	messaging *messaging.Client
+	location  *time.Location
 }
 
 func NewService(db *sql.DB, messagingClient *messaging.Client) *Service {
-	return &Service{db: db, messaging: messagingClient}
+	return &Service{db: db, messaging: messagingClient, location: appclock.LocationFromEnv()}
 }
 
 func (s *Service) RegisterToken(ctx context.Context, userID, token string) error {
@@ -67,19 +75,30 @@ func (s *Service) SendMedicationReminder(ctx context.Context, elderID, medicatio
 	if !token.Valid || token.String == "" {
 		return nil
 	}
-	_, err := s.messaging.Send(ctx, &messaging.Message{
-		Token: token.String,
+	_, err := s.messaging.Send(ctx, s.reminderMessage(token.String, medicationID, medName, scheduled))
+	return err
+}
+
+func (s *Service) reminderMessage(token, medicationID, medName string, scheduled time.Time) *messaging.Message {
+	return &messaging.Message{
+		Token: token,
 		Notification: &messaging.Notification{
 			Title: "Đến giờ uống thuốc",
-			Body:  fmt.Sprintf("%s — %s", medName, scheduled.Format("15:04")),
+			Body:  fmt.Sprintf("%s — %s", medName, scheduled.In(s.location).Format("15:04")),
 		},
 		Data: map[string]string{
 			"action": "MEDICATION_REMINDER", "medication_id": medicationID,
 			"scheduled_time": scheduled.UTC().Format(time.RFC3339),
 		},
-		Android: &messaging.AndroidConfig{Priority: "high"},
-	})
-	return err
+		Android: androidConfig(reminderChannel),
+	}
+}
+
+func androidConfig(channel string) *messaging.AndroidConfig {
+	return &messaging.AndroidConfig{
+		Priority:     "high",
+		Notification: &messaging.AndroidNotification{ChannelID: channel},
+	}
 }
 
 func (s *Service) SendToCaregivers(ctx context.Context, elderID, message string) error {
@@ -100,7 +119,7 @@ func (s *Service) SendToCaregivers(ctx context.Context, elderID, message string)
 			Token:        token,
 			Notification: &messaging.Notification{Title: "Dearly", Body: message},
 			Data:         map[string]string{"action": "ELDER_STATUS", "elder_id": elderID},
-			Android:      &messaging.AndroidConfig{Priority: "high"},
+			Android:      androidConfig(familyChannel),
 		}); err != nil {
 			return err
 		}
