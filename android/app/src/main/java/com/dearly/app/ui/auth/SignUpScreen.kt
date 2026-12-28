@@ -51,8 +51,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.dearly.app.R
 
-private val SignUpGreen = Color(0xFF1B4332)
-private val SignUpBackground = Color(0xFFF8F9F5)
+private val SignUpBlue = Color(0xFF294EC6)
+private val SignUpBackground = Color(0xFFF6F7FD)
 
 @Composable
 fun SignUpScreen(
@@ -102,13 +102,13 @@ fun SignUpScreen(
                 Icon(
                     imageVector = Icons.Default.ArrowBack,
                     contentDescription = "Quay lại",
-                    tint = SignUpGreen,
+                    tint = SignUpBlue,
                     modifier = Modifier
                         .size(22.dp)
                         .clickable(onClick = onBack)
                 )
                 Spacer(modifier = Modifier.width(16.dp))
-                Text("Tạo tài khoản mới", color = SignUpGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text("Tạo tài khoản mới", color = SignUpBlue, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             }
 
             Column(
@@ -158,8 +158,8 @@ fun SignUpScreen(
                         .height(64.dp),
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = SignUpGreen,
-                        disabledContainerColor = SignUpGreen.copy(alpha = 0.4f)
+                        containerColor = SignUpBlue,
+                        disabledContainerColor = SignUpBlue.copy(alpha = 0.4f)
                     )
                 ) {
                     Text("Tiếp tục  →", fontWeight = FontWeight.Bold, fontSize = 18.sp)
@@ -186,7 +186,7 @@ fun SignUpScreen(
                     horizontalArrangement = Arrangement.Center
                 ) {
                     Text("Bạn đã có tài khoản? ", color = Color(0xFF414844), fontSize = 14.sp)
-                    Text("Đăng nhập ngay", color = Color(0xFF2C694E), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Đăng nhập ngay", color = Color(0xFF294EC6), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -202,7 +202,7 @@ private fun SignUpHeader() {
     ) {
         Icon(painterResource(R.drawable.ic_dearly_mark), null, Modifier.size(32.dp), tint = Color.Unspecified)
         Spacer(modifier = Modifier.width(8.dp))
-        Text("Dearly", color = SignUpGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text("Dearly", color = SignUpBlue, fontSize = 24.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -241,7 +241,7 @@ private fun SignUpField(
             value = value,
             onValueChange = onValueChange,
             placeholder = { Text(placeholder, color = Color(0xFF6B7280), fontSize = 15.sp) },
-            leadingIcon = { Icon(icon, null, tint = SignUpGreen, modifier = Modifier.size(21.dp)) },
+            leadingIcon = { Icon(icon, null, tint = SignUpBlue, modifier = Modifier.size(21.dp)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             singleLine = true,
             modifier = Modifier.fillMaxWidth().height(52.dp),

@@ -47,8 +47,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.dearly.app.R
 import com.dearly.app.domain.model.UserRole
 
-private val DearlyGreen = Color(0xFF1B4332)
-private val RoleBackground = Color(0xFFF8F9F5)
+private val DearlyBlue = Color(0xFF294EC6)
+private val RoleBackground = Color(0xFFF6F7FD)
 private val RoleBorder = Color(0xFFE2E3E0)
 private val RoleIconBackground = Color(0xFFF3F4F1)
 private val RoleBodyText = Color(0xFF414844)
@@ -82,7 +82,7 @@ fun RoleSelectionScreen(
             Spacer(modifier = Modifier.height(0.dp))
             Text(
                 text = "Gần như đã xong!",
-                color = DearlyGreen,
+                color = DearlyBlue,
                 fontSize = 28.sp,
                 lineHeight = 36.sp,
                 fontWeight = FontWeight.Bold
@@ -129,8 +129,8 @@ fun RoleSelectionScreen(
                     .height(64.dp),
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = DearlyGreen,
-                    disabledContainerColor = DearlyGreen.copy(alpha = 0.35f)
+                    containerColor = DearlyBlue,
+                    disabledContainerColor = DearlyBlue.copy(alpha = 0.35f)
                 )
             ) {
                 Text(
@@ -157,7 +157,7 @@ private fun RoleHeader(onBack: () -> Unit) {
         Icon(
             imageVector = Icons.Default.ArrowBack,
             contentDescription = "Quay lại",
-            tint = DearlyGreen,
+            tint = DearlyBlue,
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .size(22.dp)
@@ -176,7 +176,7 @@ private fun RoleHeader(onBack: () -> Unit) {
             Spacer(modifier = Modifier.size(8.dp))
             Text(
                 text = "Dearly",
-                color = DearlyGreen,
+                color = DearlyBlue,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -231,11 +231,11 @@ private fun RoleOption(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(32.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (selected) Color(0xFFE7F0E9) else Color.White
+            containerColor = if (selected) Color(0xFFE9EEFF) else Color.White
         ),
         border = androidx.compose.foundation.BorderStroke(
             width = 2.dp,
-            color = if (selected) DearlyGreen else RoleBorder
+            color = if (selected) DearlyBlue else RoleBorder
         )
     ) {
         Column(
@@ -255,13 +255,13 @@ private fun RoleOption(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = DearlyGreen,
+                    tint = DearlyBlue,
                     modifier = Modifier.size(44.dp)
                 )
             }
             Text(
                 text = title,
-                color = DearlyGreen,
+                color = DearlyBlue,
                 fontSize = 24.sp,
                 lineHeight = 32.sp,
                 fontWeight = FontWeight.SemiBold,

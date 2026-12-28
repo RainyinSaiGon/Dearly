@@ -55,8 +55,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.dearly.app.R
 import kotlinx.coroutines.delay
 
-private val OtpGreen = Color(0xFF1B4332)
-private val OtpBackground = Color(0xFFF8F9F5)
+private val OtpBlue = Color(0xFF294EC6)
+private val OtpBackground = Color(0xFFF6F7FD)
 private val OtpErrorBackground = Color(0xFFFFF3F1)
 private val OtpErrorBorder = Color(0xFFFFC8C2)
 private val OtpErrorText = Color(0xFFB3261E)
@@ -98,7 +98,7 @@ fun OtpVerificationScreen(
         Spacer(modifier = Modifier.height(0.dp))
         Text(
             text = "Xác thực số điện thoại",
-            color = OtpGreen,
+            color = OtpBlue,
             fontSize = 28.sp,
             lineHeight = 36.sp,
             fontWeight = FontWeight.Bold
@@ -115,7 +115,7 @@ fun OtpVerificationScreen(
         } else {
             Text(
                 text = "Gửi lại mã",
-                color = OtpGreen,
+                color = OtpBlue,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.clickable(enabled = !busy) {
@@ -173,12 +173,12 @@ fun OtpVerificationScreen(
                         onDone = { if (otp.all { it.length == 1 }) onContinue(otp.joinToString("")) }
                     ),
                     textStyle = androidx.compose.ui.text.TextStyle(
-                        color = OtpGreen,
+                        color = OtpBlue,
                         textAlign = TextAlign.Center,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
                     ),
-                    cursorBrush = SolidColor(OtpGreen),
+                    cursorBrush = SolidColor(OtpBlue),
                     decorationBox = { innerTextField ->
                         Box(
                             modifier = Modifier
@@ -186,7 +186,7 @@ fun OtpVerificationScreen(
                                 .background(Color.White, RoundedCornerShape(7.dp))
                                 .border(
                                     width = if (focusedIndex == index) 2.dp else 1.dp,
-                                    color = if (focusedIndex == index) OtpGreen else Color(0xFF8A8F98),
+                                    color = if (focusedIndex == index) OtpBlue else Color(0xFF8A8F98),
                                     shape = RoundedCornerShape(7.dp)
                                 ),
                             contentAlignment = Alignment.Center
@@ -207,7 +207,7 @@ fun OtpVerificationScreen(
                 .padding(start = 20.dp, end = 20.dp, bottom = 64.dp)
                 .height(56.dp),
             shape = RoundedCornerShape(28.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = OtpGreen)
+            colors = ButtonDefaults.buttonColors(containerColor = OtpBlue)
         ) {
             Text("Tiếp tục  →", fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
@@ -273,7 +273,7 @@ private fun OtpHeader() {
     ) {
         Icon(painterResource(R.drawable.ic_dearly_mark), null, Modifier.size(32.dp), tint = Color.Unspecified)
         Spacer(modifier = Modifier.width(8.dp))
-        Text("Dearly", color = OtpGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text("Dearly", color = OtpBlue, fontSize = 24.sp, fontWeight = FontWeight.Bold)
     }
 }
 

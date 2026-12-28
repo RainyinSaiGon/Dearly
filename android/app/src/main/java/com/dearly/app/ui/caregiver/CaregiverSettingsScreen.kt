@@ -48,7 +48,7 @@ import com.dearly.app.ui.elder.ElderTab
 import com.dearly.app.ui.components.VoiceCaptureButton
 import java.io.File
 
-private val SettingsForest = Color(0xFF174D3B)
+private val SettingsBlue = Color(0xFF294EC6)
 private enum class SettingsOption { ACCOUNT, NOTIFICATIONS, LANGUAGE, SUPPORT }
 
 @Composable
@@ -78,7 +78,7 @@ fun CaregiverSettingsScreen(
     var editProfile by remember { mutableStateOf(false) }
     var savedRole by remember { mutableStateOf("Bác") }
     var savedVoice by remember { mutableStateOf("Nam miền Bắc") }
-    Column(Modifier.fillMaxSize().background(Color(0xFFFCFCF9))) {
+    Column(Modifier.fillMaxSize().background(Color(0xFFF6F7FD))) {
         CaregiverHeader()
         if (editProfile) {
             ProfileEditor(
@@ -173,14 +173,14 @@ private fun SettingsContent(
             Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Avatar(editable = false)
                 Spacer(Modifier.height(10.dp))
-                Text(displayName, color = SettingsForest, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text(displayName, color = SettingsBlue, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 if (phoneNumber.isNotBlank()) {
                     Text(phoneNumber, color = Color(0xFF788387), fontSize = 15.sp)
                 }
-                Button(onClick = onEdit, modifier = Modifier.padding(top = 12.dp).height(40.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA7F1CD), contentColor = SettingsForest)) { Text("Chỉnh sửa", fontSize = 15.sp) }
+                Button(onClick = onEdit, modifier = Modifier.padding(top = 12.dp).height(40.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDCE5FF), contentColor = SettingsBlue)) { Text("Chỉnh sửa", fontSize = 15.sp) }
             }
         }
-        Text("TÙY CHỌN", color = Color(0xFF66736F), fontSize = 11.sp, modifier = Modifier.padding(top = 22.dp, bottom = 14.dp))
+        Text("TÙY CHỌN", color = Color(0xFF506080), fontSize = 11.sp, modifier = Modifier.padding(top = 22.dp, bottom = 14.dp))
         Surface(color = Color.White, shape = RoundedCornerShape(12.dp)) {
             Column(Modifier.padding(vertical = 6.dp)) {
                 SettingRow(Icons.Outlined.PersonOutline, "Cài đặt tài khoản") { activeOption = SettingsOption.ACCOUNT }
@@ -289,7 +289,7 @@ private fun LinkedEldersSection(
 ) {
     Text(
         "NGƯỜI THÂN ĐÃ KẾT NỐI",
-        color = Color(0xFF66736F),
+        color = Color(0xFF506080),
         fontSize = 11.sp,
         modifier = Modifier.padding(top = 22.dp, bottom = 10.dp)
     )
@@ -297,7 +297,7 @@ private fun LinkedEldersSection(
         if (elders.isEmpty()) {
             Text(
                 "Chưa có người thân nào được kết nối.",
-                color = Color(0xFF66736F),
+                color = Color(0xFF506080),
                 fontSize = 14.sp,
                 modifier = Modifier.padding(16.dp)
             )
@@ -309,7 +309,7 @@ private fun LinkedEldersSection(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(elder.name, color = SettingsForest, fontWeight = FontWeight.SemiBold)
+                            Text(elder.name, color = SettingsBlue, fontWeight = FontWeight.SemiBold)
                             elder.phoneNumber?.let {
                                 Text(it, color = Color(0xFF788387), fontSize = 13.sp)
                             }
@@ -348,7 +348,7 @@ private fun VoiceEnrollmentDialog(
         title = {
             Text(
                 "Đăng ký giọng nói",
-                color = SettingsForest,
+                color = SettingsBlue,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -359,8 +359,8 @@ private fun VoiceEnrollmentDialog(
                 LinearProgressIndicator(
                     progress = { count.toFloat() / enrollmentPhrases.size },
                     modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                    color = SettingsForest,
-                    trackColor = Color(0xFFE3ECE7)
+                    color = SettingsBlue,
+                    trackColor = Color(0xFFE9EEFF)
                 )
                 Text(
                     if (count == enrollmentPhrases.size) {
@@ -368,13 +368,13 @@ private fun VoiceEnrollmentDialog(
                     } else {
                         "Đọc rõ câu ${count + 1}/${enrollmentPhrases.size}:"
                     },
-                    color = Color(0xFF5F6B68),
+                    color = Color(0xFF506080),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
                 if (count < enrollmentPhrases.size) {
                     Text(
                         enrollmentPhrases[count],
-                        color = SettingsForest,
+                        color = SettingsBlue,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 16.sp,
                         modifier = Modifier.padding(top = 14.dp),
@@ -389,7 +389,7 @@ private fun VoiceEnrollmentDialog(
                     )
                 }
                 message?.let {
-                    Text(it, color = SettingsForest, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
+                    Text(it, color = SettingsBlue, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
                 }
                 error?.let {
                     Text(it, color = Color(0xFFC62828), fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
@@ -398,7 +398,7 @@ private fun VoiceEnrollmentDialog(
         },
         confirmButton = {
             androidx.compose.material3.TextButton(onClick = onDismiss, enabled = !busy) {
-                Text("Xong", color = SettingsForest, fontWeight = FontWeight.Bold)
+                Text("Xong", color = SettingsBlue, fontWeight = FontWeight.Bold)
             }
         }
     )
@@ -424,7 +424,7 @@ private fun FamilyLinkDialog(
         title = {
             Text(
                 if (elderMode) "Kết nối người chăm sóc" else "Kết nối người thân",
-                color = SettingsForest,
+                color = SettingsBlue,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -435,14 +435,14 @@ private fun FamilyLinkDialog(
                 if (elderMode) {
                     Text(
                         "Tạo mã và gửi trực tiếp cho người chăm sóc của bạn.",
-                        color = Color(0xFF5F6B68),
+                        color = Color(0xFF506080),
                         fontSize = 14.sp,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                     code?.let {
                         Text(
                             it,
-                            color = SettingsForest,
+                            color = SettingsBlue,
                             fontSize = 28.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(top = 18.dp)
@@ -460,7 +460,7 @@ private fun FamilyLinkDialog(
                 } else {
                     Text(
                         "Nhập mã do người thân cung cấp.",
-                        color = Color(0xFF5F6B68),
+                        color = Color(0xFF506080),
                         fontSize = 14.sp,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
@@ -489,7 +489,7 @@ private fun FamilyLinkDialog(
                 message?.let {
                     Text(
                         it,
-                        color = SettingsForest,
+                        color = SettingsBlue,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 8.dp),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -504,7 +504,7 @@ private fun FamilyLinkDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 androidx.compose.material3.TextButton(onClick = onDismiss) {
-                    Text("Đóng", color = SettingsForest, fontWeight = FontWeight.SemiBold)
+                    Text("Đóng", color = SettingsBlue, fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.size(10.dp))
                 Button(
@@ -512,7 +512,7 @@ private fun FamilyLinkDialog(
                         if (elderMode) onGenerateCode() else onLinkElder(enteredCode)
                     },
                     enabled = !busy && (elderMode || normalizedLength == 8),
-                    colors = ButtonDefaults.buttonColors(containerColor = SettingsForest)
+                    colors = ButtonDefaults.buttonColors(containerColor = SettingsBlue)
                 ) {
                     Text(
                         if (elderMode && code != null) "Tạo mã mới"
@@ -529,12 +529,12 @@ private fun FamilyLinkDialog(
 @Composable
 private fun SettingRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String? = null, onClick: () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Surface(color = Color(0xFFF1F5F2), shape = RoundedCornerShape(9.dp), modifier = Modifier.size(32.dp)) { Icon(icon, null, tint = SettingsForest, modifier = Modifier.padding(8.dp)) }
+        Surface(color = Color(0xFFF1F5F2), shape = RoundedCornerShape(9.dp), modifier = Modifier.size(32.dp)) { Icon(icon, null, tint = SettingsBlue, modifier = Modifier.padding(8.dp)) }
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(title, color = Color(0xFF33403D), fontSize = 16.sp)
-            if (subtitle != null) Text(subtitle, color = Color(0xFF7D8B90), fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+            Text(title, color = Color(0xFF162750), fontSize = 16.sp)
+            if (subtitle != null) Text(subtitle, color = Color(0xFF506080), fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
         }
-        Icon(Icons.Outlined.ChevronRight, null, tint = Color(0xFF7D8B90), modifier = Modifier.size(22.dp))
+        Icon(Icons.Outlined.ChevronRight, null, tint = Color(0xFF506080), modifier = Modifier.size(22.dp))
     }
 }
 
@@ -557,20 +557,20 @@ private fun SettingsOptionDialog(
             SettingsOption.NOTIFICATIONS -> "Thông báo"
             SettingsOption.LANGUAGE -> "Ngôn ngữ"
             SettingsOption.SUPPORT -> "Hỗ trợ"
-        }, color = SettingsForest, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
+        }, color = SettingsBlue, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
         text = {
             when (option) {
                 SettingsOption.ACCOUNT -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         "Vai trò tài khoản: $pendingRole",
-                        color = SettingsForest,
+                        color = SettingsBlue,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                     Text(
                         "Vai trò được bảo vệ bởi tài khoản và không thể đổi trong cài đặt.",
-                        color = Color(0xFF5F6B68),
+                        color = Color(0xFF506080),
                         fontSize = 13.sp,
                         modifier = Modifier.padding(top = 8.dp),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -584,8 +584,8 @@ private fun SettingsOptionDialog(
                     LanguageChoice("English", language, onLanguageChange)
                 }
                 SettingsOption.SUPPORT -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Chúng tôi luôn sẵn sàng hỗ trợ bạn.", color = Color(0xFF5F6B68), fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    Text("Hotline: 1900 1234\nEmail: hotro@dearly.vn", color = Color(0xFF33403D), fontSize = 14.sp, modifier = Modifier.fillMaxWidth().padding(top = 16.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Text("Chúng tôi luôn sẵn sàng hỗ trợ bạn.", color = Color(0xFF506080), fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Text("Hotline: 1900 1234\nEmail: hotro@dearly.vn", color = Color(0xFF162750), fontSize = 14.sp, modifier = Modifier.fillMaxWidth().padding(top = 16.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
         },
@@ -597,7 +597,7 @@ private fun SettingsOptionDialog(
             ) {
                 if (option == SettingsOption.ACCOUNT) {
                     androidx.compose.material3.TextButton(onClick = onDismiss) {
-                        Text("Hủy", color = SettingsForest, fontWeight = FontWeight.SemiBold)
+                        Text("Hủy", color = SettingsBlue, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.size(10.dp))
                 }
@@ -606,7 +606,7 @@ private fun SettingsOptionDialog(
                         if (option == SettingsOption.ACCOUNT) onRoleChange(pendingRole)
                         onDismiss()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = SettingsForest)
+                    colors = ButtonDefaults.buttonColors(containerColor = SettingsBlue)
                 ) { Text("Xong", fontWeight = FontWeight.Bold) }
             }
         }
@@ -617,13 +617,13 @@ private fun SettingsOptionDialog(
 private fun RoleChoice(label: String, description: String, selectedRole: String, onSelected: (String) -> Unit) {
     val selected = label == selectedRole
     Surface(
-        color = if (selected) Color(0xFFE1F0E9) else Color(0xFFF8FAF8),
+        color = if (selected) Color(0xFFE9EEFF) else Color(0xFFF8FAF8),
         shape = RoundedCornerShape(10.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) SettingsForest else Color(0xFFE1E7E4)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) SettingsBlue else Color(0xFFE1E7E4)),
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp).clickable { onSelected(label) }
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, color = SettingsForest, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(label, color = SettingsBlue, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Text(description, color = Color(0xFF67736F), fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
@@ -632,7 +632,7 @@ private fun RoleChoice(label: String, description: String, selectedRole: String,
 @Composable
 private fun NotificationToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), color = Color(0xFF33403D), fontSize = 14.sp)
+        Text(label, Modifier.weight(1f), color = Color(0xFF162750), fontSize = 14.sp)
         androidx.compose.material3.Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
@@ -642,7 +642,7 @@ private fun LanguageChoice(label: String, selectedLanguage: String, onSelected: 
     Row(Modifier.fillMaxWidth().clickable { onSelected(label) }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.material3.RadioButton(selected = label == selectedLanguage, onClick = { onSelected(label) })
         Spacer(Modifier.size(8.dp))
-        Text(label, color = Color(0xFF33403D), fontSize = 14.sp)
+        Text(label, color = Color(0xFF162750), fontSize = 14.sp)
     }
 }
 
@@ -654,7 +654,7 @@ private fun LogoutConfirmationDialog(onDismiss: () -> Unit, onConfirm: () -> Uni
         title = {
             Text(
                 "Đăng xuất tài khoản?",
-                color = SettingsForest,
+                color = SettingsBlue,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -663,7 +663,7 @@ private fun LogoutConfirmationDialog(onDismiss: () -> Unit, onConfirm: () -> Uni
         text = {
             Text(
                 "Bạn có chắc muốn đăng xuất khỏi tài khoản này không?",
-                color = Color(0xFF5F6B68),
+                color = Color(0xFF506080),
                 fontSize = 14.sp,
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -672,7 +672,7 @@ private fun LogoutConfirmationDialog(onDismiss: () -> Unit, onConfirm: () -> Uni
         confirmButton = {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.material3.TextButton(onClick = onDismiss) {
-                    Text("Hủy", color = SettingsForest, fontWeight = FontWeight.SemiBold)
+                    Text("Hủy", color = SettingsBlue, fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.size(10.dp))
                 Button(
@@ -697,18 +697,18 @@ private fun ProfileEditor(
     Column(modifier.padding(22.dp)) {
         Spacer(Modifier.height(18.dp))
         Avatar(editable = true, avatarSize = 112.dp)
-        Text("Xưng hô với ba/mẹ", color = Color(0xFF33403D), fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 34.dp))
+        Text("Xưng hô với ba/mẹ", color = Color(0xFF162750), fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 34.dp))
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { listOf("Bác", "Ông", "Ba/Mẹ").forEach { item -> Choice(item, role == item) { role = item } } }
-        Text("Giọng đọc", color = Color(0xFF33403D), fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 22.dp, bottom = 8.dp))
+        Text("Giọng đọc", color = Color(0xFF162750), fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 22.dp, bottom = 8.dp))
         listOf("Nữ miền Bắc", "Nam miền Bắc", "Nữ miền Nam", "Nam miền Nam").forEach { item -> Choice(item, voice == item, Modifier.fillMaxWidth().padding(vertical = 4.dp)) { voice = item } }
         Spacer(Modifier.weight(1f))
-        Button(onClick = { onSave(role, voice) }, modifier = Modifier.fillMaxWidth().height(48.dp), colors = ButtonDefaults.buttonColors(containerColor = SettingsForest)) { Text("Lưu thông tin", fontSize = 15.sp, fontWeight = FontWeight.Bold) }
-        Text("Hủy", color = SettingsForest, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).clickable(onClick = onCancel), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Button(onClick = { onSave(role, voice) }, modifier = Modifier.fillMaxWidth().height(48.dp), colors = ButtonDefaults.buttonColors(containerColor = SettingsBlue)) { Text("Lưu thông tin", fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+        Text("Hủy", color = SettingsBlue, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).clickable(onClick = onCancel), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
 @Composable
-private fun Avatar(editable: Boolean, avatarSize: androidx.compose.ui.unit.Dp = 78.dp) { androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { androidx.compose.foundation.layout.Box(Modifier.size(avatarSize)) { Surface(color = Color(0xFFE8EBE9), shape = CircleShape, modifier = Modifier.fillMaxSize()) { Icon(Icons.Outlined.PersonOutline, null, tint = Color(0xFF404946), modifier = Modifier.padding(if (editable) 30.dp else 22.dp)) }; if (editable) Surface(color = SettingsForest, shape = CircleShape, modifier = Modifier.size(26.dp).align(Alignment.BottomEnd)) { Icon(Icons.Outlined.Edit, null, tint = Color.White, modifier = Modifier.padding(6.dp)) } } } }
+private fun Avatar(editable: Boolean, avatarSize: androidx.compose.ui.unit.Dp = 78.dp) { androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { androidx.compose.foundation.layout.Box(Modifier.size(avatarSize)) { Surface(color = Color(0xFFE8EBE9), shape = CircleShape, modifier = Modifier.fillMaxSize()) { Icon(Icons.Outlined.PersonOutline, null, tint = Color(0xFF404946), modifier = Modifier.padding(if (editable) 30.dp else 22.dp)) }; if (editable) Surface(color = SettingsBlue, shape = CircleShape, modifier = Modifier.size(26.dp).align(Alignment.BottomEnd)) { Icon(Icons.Outlined.Edit, null, tint = Color.White, modifier = Modifier.padding(6.dp)) } } } }
 
 @Composable
-private fun Choice(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) { Surface(color = if (selected) Color(0xFFE1F0E9) else Color.White, shape = RoundedCornerShape(9.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) SettingsForest else Color(0xFFE2E6E3)), modifier = modifier.clickable(onClick = onClick)) { Text(label, color = Color(0xFF33403D), fontSize = 13.sp, modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp)) } }
+private fun Choice(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) { Surface(color = if (selected) Color(0xFFE9EEFF) else Color.White, shape = RoundedCornerShape(9.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) SettingsBlue else Color(0xFFE2E6E3)), modifier = modifier.clickable(onClick = onClick)) { Text(label, color = Color(0xFF162750), fontSize = 13.sp, modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp)) } }

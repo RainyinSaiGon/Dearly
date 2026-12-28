@@ -20,12 +20,12 @@ import com.dearly.app.R
 
 @Composable
 fun WelcomeScreen(onContinue: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Color(0xFFF8F9F5))) {
+    Box(Modifier.fillMaxSize().background(Color(0xFFF6F7FD))) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.height(64.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.ic_dearly_mark), null, Modifier.size(32.dp), tint = Color.Unspecified)
                 Spacer(Modifier.width(8.dp))
-                Text("Dearly", color = Color(0xFF1B4332), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text("Dearly", color = Color(0xFF294EC6), fontSize = 24.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(70.dp))
             AndroidView(
@@ -40,14 +40,14 @@ fun WelcomeScreen(onContinue: () -> Unit) {
                     .size(335.dp, 375.dp)
                     .offset(x = 10.dp)
             )
-            Text("Chào mừng bạn\nđến với Dearly!", color = Color(0xFF1B4332), fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text("Chào mừng bạn\nđến với Dearly!", color = Color(0xFF294EC6), fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Spacer(Modifier.height(12.dp))
             Text("Kết nối yêu thương mỗi ngày", color = Color(0xFF414844), fontSize = 14.sp)
         }
         Button(
             onClick = onContinue,
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 64.dp).height(56.dp),
-            shape = RoundedCornerShape(28.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1B4332))
+            shape = RoundedCornerShape(28.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF294EC6))
         ) { Text("Tiếp tục  →", fontWeight = FontWeight.Bold, fontSize = 14.sp) }
     }
 }

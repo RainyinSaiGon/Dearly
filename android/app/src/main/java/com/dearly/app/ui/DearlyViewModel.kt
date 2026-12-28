@@ -245,12 +245,12 @@ class DearlyViewModel @Inject constructor(
 
     private suspend fun markTakenFromSpeech(query: com.dearly.app.data.remote.VoiceQueryDto) {
         val requestedName = query.entities["medication_name"]?.toString()?.trim().orEmpty()
-        val matchingLog = medicationLogs.value.firstOrNull { log ->
-            log.status != com.dearly.app.domain.model.DoseStatus.TAKEN &&
-                medicationNamesMatch(requestedName, log.medicationName)
-        }
-        if (requestedName.isBlank() || matchingLog == null) {
-            val message = if (requestedName.isBlank()) {
+        val matches = unconfirmedDoses(medicationLogs.value, requestedName)
+        val matchingLog = matches.singleOrNull()
+        if (matchingLog == null) {
+            val message = if (matches.size > 1) {
+                "Có nhiều liều phù hợp. Bác mở Lịch thuốc và chọn đúng tên thuốc, giờ uống để xác nhận nhé."
+            } else if (requestedName.isBlank()) {
                 "Bác hãy nói rõ tên thuốc, ví dụ: Tôi đã uống thuốc Amlodipine rồi."
             } else {
                 "Dearly chưa tìm thấy liều thuốc $requestedName chưa uống hôm nay."
@@ -279,7 +279,7 @@ class DearlyViewModel @Inject constructor(
         val verification = try {
             val confirmation = voiceRepository.queryRaw(audio)
             if (!isMedicationConfirmation(confirmation.transcript)) {
-                val message = "Bác hãy nói ‘Đúng rồi’ nếu bác muốn xác nhận đã uống ${log.medicationName} lúc ${log.scheduledTime}."
+                val message = "Bác hãy nói ‘Đúng rồi’ nếu bác muốn xác nhận đã uống ${log.medicationName} lúc ${doseTime(log.scheduledTime)}."
                 _uiState.value = _uiState.value.copy(
                     voiceTranscript = confirmation.transcript,
                     voiceMessage = message,
@@ -323,24 +323,10 @@ class DearlyViewModel @Inject constructor(
         )
     }
 
-    private fun isMedicationConfirmation(transcript: String): Boolean {
-        val normalized = transcript.lowercase()
-            .replace('đ', 'd')
-            .filter(Char::isLetterOrDigit)
-        return listOf("dungroi", "xacnhan", "dongy").any(normalized::contains)
-    }
-
     private fun medicationConfirmationPrompt(log: MedicationLog): String =
         "Dearly đã nghe bác nói đã uống ${log.medicationName}. " +
-            "Bác xác nhận đã uống ${log.medicationName} lúc ${log.scheduledTime} phải không? " +
+            "Bác xác nhận đã uống ${log.medicationName} lúc ${doseTime(log.scheduledTime)} phải không? " +
             "Bác hãy nói ‘Đúng rồi’ để xác nhận nhé."
-
-    private fun medicationNamesMatch(requested: String, actual: String): Boolean {
-        val normalizedRequested = requested.lowercase().filter(Char::isLetterOrDigit)
-        val normalizedActual = actual.lowercase().filter(Char::isLetterOrDigit)
-        return normalizedRequested.isNotBlank() &&
-            (normalizedActual.contains(normalizedRequested) || normalizedRequested.contains(normalizedActual))
-    }
 
     fun queryPublicVoice(audio: File) = launch {
         try {
@@ -380,8 +366,9 @@ class DearlyViewModel @Inject constructor(
             val confirmation = voiceRepository.queryRaw(audio)
             if (!isMedicationConfirmation(confirmation.transcript)) {
                 _uiState.value = _uiState.value.copy(
-                    voiceMessage = "Bác hãy nói ‘Đúng rồi’ để xác nhận đã uống ${log.medicationName} lúc ${log.scheduledTime}.",
-                    error = voiceRepository.speak("Bác hãy nói Đúng rồi để xác nhận đã uống thuốc lúc ${log.scheduledTime}.")
+                    voiceMessage = "Bác hãy nói ‘Đúng rồi’ để xác nhận đã uống ${log.medicationName} lúc ${doseTime(log.scheduledTime)}.",
+                    error = voiceRepository.speak("Bác hãy nói Đúng rồi để xác nhận đã uống thuốc lúc ${doseTime(log.scheduledTime)}.")
+                        ?: "Chưa lưu. Bác hãy nói đúng cụm từ “Đúng rồi”."
                 )
                 return@launch
             }
@@ -389,9 +376,9 @@ class DearlyViewModel @Inject constructor(
         } finally {
             audio.delete()
         }
-        check(verification.passed) { "Speaker verification failed" }
-        val grant = checkNotNull(verification.verificationGrant) {
-            "Verification did not return an authorization grant"
+        check(verification.passed) { "Chưa xác minh được giọng nói. Bác vui lòng thử lại." }
+        val grant = checkNotNull(verification.verificationGrant?.takeIf { it.isNotBlank() }) {
+            "Chưa thể xác nhận liều thuốc. Bác vui lòng thử lại."
         }
         medicationRepository.markTaken(selectedElderId.value, log, grant)
         _uiState.value = _uiState.value.copy(

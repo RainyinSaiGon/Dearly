@@ -43,12 +43,12 @@ fun WelcomeScreen2(onContinue: () -> Unit, onSkip: () -> Unit) = WelcomeScreenTw
 
 @Composable
 private fun WelcomeScreenOneLayout(title: String, subtitle: String, activeStep: Int, illustrationAsset: String, onContinue: () -> Unit, onSkip: () -> Unit) {
-    val green = Color(0xFF1B4332)
+    val green = Color(0xFF294EC6)
     val isSecondIllustration = illustrationAsset == "welcome_illustration_2.svg"
     val illustrationWidth = if (isSecondIllustration) 360.dp else 335.dp
     val illustrationHeight = if (isSecondIllustration) 390.dp else 375.dp
     val illustrationOffset = if (isSecondIllustration) 40.dp else 15.dp
-    Box(Modifier.fillMaxSize().background(Color(0xFFF8F9F5))) {
+    Box(Modifier.fillMaxSize().background(Color(0xFFF6F7FD))) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(
                 modifier = Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 20.dp),
@@ -109,7 +109,7 @@ private fun StepIndicator(activeStep: Int) {
             Box(
                 Modifier
                     .size(if (index == activeStep) 24.dp else 4.dp, 4.dp)
-                    .background(if (index == activeStep) Color(0xFF2C694E) else Color(0xFFC1C8C2), CircleShape)
+                    .background(if (index == activeStep) Color(0xFF294EC6) else Color(0xFFC1C8C2), CircleShape)
             )
         }
     }

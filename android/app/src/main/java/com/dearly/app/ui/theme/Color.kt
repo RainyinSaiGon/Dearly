@@ -2,10 +2,10 @@ package com.dearly.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Primary Colors - Warm, Trustworthy Emerald & Soft Teal
-val PrimaryTeal = Color(0xFF0F766E)
-val PrimaryLightTeal = Color(0xFF14B8A6)
-val PrimaryDarkTeal = Color(0xFF115E59)
+// Primary Colors - Daybreak blues
+val PrimaryTeal = Color(0xFF294EC6)
+val PrimaryLightTeal = Color(0xFFADC4FF)
+val PrimaryDarkTeal = Color(0xFF162750)
 
 // Secondary Colors - Warm Elder-Friendly Amber & Coral Accent
 val SecondaryAmber = Color(0xFFD97706)

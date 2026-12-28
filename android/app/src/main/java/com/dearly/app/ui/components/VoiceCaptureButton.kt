@@ -8,13 +8,9 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Stop
@@ -22,6 +18,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -37,14 +34,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import java.io.File
-import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.min
+import kotlinx.coroutines.delay
 
 enum class VoiceCaptureState {
     IDLE,
@@ -60,7 +61,8 @@ fun VoiceCaptureButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     idleLabel: String = "Nhấn để nói",
-    recordingLabel: String = "Dừng ghi âm",
+    prominent: Boolean = false,
+    recordingLabel: String = "Dừng và gửi",
     onStateChanged: (VoiceCaptureState) -> Unit = {},
     onError: (String) -> Unit = {}
 ) {
@@ -88,7 +90,7 @@ fun VoiceCaptureButton(
             }
             .onFailure {
                 onStateChanged(VoiceCaptureState.IDLE)
-                captureError = it.localizedMessage ?: "Không thể bắt đầu ghi âm."
+                captureError = "Không thể mở micro. Bác vui lòng kiểm tra quyền ghi âm."
                 onError(captureError.orEmpty())
             }
     }
@@ -113,7 +115,7 @@ fun VoiceCaptureButton(
                 recording = false
                 volumeLevel = 0f
                 onStateChanged(VoiceCaptureState.IDLE)
-                captureError = it.localizedMessage ?: "Không thể lưu bản ghi âm."
+                captureError = "Không thể lưu bản ghi âm. Bác vui lòng thử lại."
                 onError(captureError.orEmpty())
             }
     }
@@ -121,7 +123,7 @@ fun VoiceCaptureButton(
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) startRecording() else {
+        if (granted && enabled) startRecording() else if (!granted) {
             captureError = "Dearly cần quyền micro để nghe giọng nói."
             onError(captureError.orEmpty())
         }
@@ -171,26 +173,53 @@ fun VoiceCaptureButton(
                 }
             },
             enabled = enabled || recording,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+            contentPadding = PaddingValues(if (prominent) 0.dp else 14.dp),
+            shape = if (prominent) androidx.compose.foundation.shape.RoundedCornerShape(26.dp) else CircleShape,
             colors = ButtonDefaults.buttonColors(
-                containerColor = if (recording) Color(0xFFC83A32) else Color(0xFF174D3B)
+                containerColor = if (prominent) Color.Transparent else if (recording) AlertInk else Blue,
+                contentColor = if (prominent) Ink else Color.White,
+                disabledContainerColor = if (prominent) Color.Transparent else Wash,
+                disabledContentColor = Muted
             )
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    if (recording) Icons.Outlined.Stop else Icons.Outlined.Mic,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Text(if (recording) recordingLabel else idleLabel)
+            val label = if (recording) recordingLabel else idleLabel
+            val icon = if (recording) Icons.Outlined.Stop else Icons.Outlined.Mic
+            if (prominent) {
+                val colors = when {
+                    recording -> listOf(Coral, AlertInk)
+                    enabled -> listOf(Color(0xFF6489FF), Color(0xFF2340C0))
+                    else -> listOf(Muted, Ink)
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(128.dp).background(colors.first().copy(alpha = 0.09f + volumeLevel * 0.18f), CircleShape)
+                        .padding((9f - volumeLevel * 6f).dp).background(colors.first().copy(alpha = 0.23f), CircleShape)
+                        .padding((9f + volumeLevel * 6f).dp).background(Brush.verticalGradient(colors), CircleShape),
+                        contentAlignment = Alignment.Center) {
+                        Icon(icon, null, Modifier.size(50.dp), tint = Color.White)
+                    }
+                    Text(label, Modifier.padding(top = 8.dp), fontSize = 21.sp, lineHeight = 28.sp,
+                        fontWeight = FontWeight.Bold)
+                }
+            } else {
+                Icon(icon, null, Modifier.size(24.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(label, fontSize = 19.sp, lineHeight = 26.sp)
             }
         }
-        if (recording) VoiceWaveform(volumeLevel)
+        if (recording) {
+            VoiceWaveform(volumeLevel)
+            TextButton(onClick = {
+                recording = false
+                recorder.release()
+                onStateChanged(VoiceCaptureState.IDLE)
+            }) {
+                Text("Hủy bản ghi", fontSize = 18.sp, color = AlertInk)
+            }
+        }
         captureError?.let {
-            Text(it, color = Color(0xFFC62828), modifier = Modifier.padding(top = 8.dp))
+            Text(it, color = AlertInk, fontSize = 17.sp, modifier = Modifier.padding(top = 8.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite })
         }
     }
 }
@@ -218,7 +247,7 @@ private fun VoiceWaveform(level: Float) {
             val heightFactor = (0.25f + level * (1f - distance * 0.55f)).coerceIn(0.2f, 1f)
             val barHeight = size.height * heightFactor
             drawRoundRect(
-                color = Color(0xFF2B7A5E),
+                color = Color(0xFF294EC6),
                 topLeft = Offset(index * (barWidth + gap), (size.height - barHeight) / 2),
                 size = Size(barWidth, barHeight),
                 cornerRadius = CornerRadius(barWidth / 2, barWidth / 2)
