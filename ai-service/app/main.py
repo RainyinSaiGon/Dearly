@@ -13,14 +13,13 @@ import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, status
 from fastapi.responses import JSONResponse
-from dotenv import load_dotenv
 
 from app.models.ecapa import EcapaTDNN
 from app.routers import enroll, identify, query, verify
 from app.services.asr import ASRService
-
 
 # Local runs start from either the repository root or ai-service/. Docker uses
 # env_file, so loading these files is harmless there and makes local Uvicorn

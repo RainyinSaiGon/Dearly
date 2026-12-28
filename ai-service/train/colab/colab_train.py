@@ -25,7 +25,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-
 WORKING_ROOT = Path("/content/dearly-training")
 INPUT_ROOT = Path("/content/dearly-input")
 DOWNLOAD_ROOT = WORKING_ROOT / "downloads"

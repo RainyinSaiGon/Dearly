@@ -5,7 +5,6 @@ from pathlib import Path
 
 import torch
 
-
 details = {
     "torch": torch.__version__,
     "cuda_available": torch.cuda.is_available(),

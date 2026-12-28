@@ -1,12 +1,15 @@
 """Structured intent routing with an OpenAI-backed and deterministic path."""
 
 import json
+import logging
 import os
 import re
 import threading
 import unicodedata
 from difflib import SequenceMatcher
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 PROTECTED_INTENTS = {"CALL_CONTACT", "MARK_TAKEN", "UPDATE_SETTINGS"}
 KNOWN_INTENTS = PROTECTED_INTENTS | {
@@ -93,6 +96,8 @@ class LLMService:
             parsed = json.loads(content)
             return parsed if isinstance(parsed, dict) else None
         except Exception:
+            # Any OpenAI failure must fall back to the local classifier.
+            logger.exception("OpenAI intent request failed; using the local classifier")
             return None
 
 

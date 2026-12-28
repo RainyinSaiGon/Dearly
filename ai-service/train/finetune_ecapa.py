@@ -9,11 +9,11 @@ import shutil
 from pathlib import Path
 
 import torch
-import torch.nn.functional as functional
 import torchaudio
 import yaml
 from speechbrain.inference.speaker import EncoderClassifier
 from torch import nn
+from torch.nn import functional
 from torch.utils.data import DataLoader, Dataset
 
 AUDIO_SUFFIXES = {".flac", ".m4a", ".mp3", ".ogg", ".wav"}
