@@ -10,7 +10,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-const maxAudioBytes = 20 << 20
 const minAudioBytes = 4 << 10
 
 type Handler struct {
@@ -19,19 +18,19 @@ type Handler struct {
 
 func NewHandler(service *Service) *Handler { return &Handler{service: service} }
 
-func (h *Handler) RegisterRoutes(rg *gin.RouterGroup) {
-	rg.POST("/enroll", h.Enroll)
+func (h *Handler) RegisterRoutes(rg *gin.RouterGroup, limit gin.HandlerFunc) {
+	rg.POST("/enroll", limit, limitUpload, h.Enroll)
 	rg.DELETE("/enroll", h.ResetEnrollment)
-	rg.POST("/query", h.Query)
-	rg.POST("/verify", h.Verify)
+	rg.POST("/query", limit, limitUpload, h.Query)
+	rg.POST("/verify", limit, limitUpload, h.Verify)
 	rg.GET("/verification-audit", h.VerificationAudit)
 }
 
 // RegisterPublicRoutes exposes only the deliberately safe public assistant.
 // Enrollment, identification, protected actions, and personal data remain
 // behind the authenticated /voice routes.
-func (h *Handler) RegisterPublicRoutes(rg *gin.RouterGroup) {
-	rg.POST("/query", h.QueryPublic)
+func (h *Handler) RegisterPublicRoutes(rg *gin.RouterGroup, limit gin.HandlerFunc) {
+	rg.POST("/query", limit, limitUpload, h.QueryPublic)
 }
 
 func (h *Handler) Enroll(c *gin.Context) {
@@ -147,8 +146,12 @@ func readAudio(c *gin.Context) (string, []byte, bool) {
 		return "", nil, false
 	}
 	defer file.Close()
-	audio, err := io.ReadAll(io.LimitReader(file, maxAudioBytes+1))
-	if err != nil || len(audio) < minAudioBytes || len(audio) > maxAudioBytes {
+	if header.Size > maxAudioBytes {
+		rejectLargeAudio(c)
+		return "", nil, false
+	}
+	audio, err := io.ReadAll(file)
+	if err != nil || len(audio) < minAudioBytes {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_audio"})
 		return "", nil, false
 	}

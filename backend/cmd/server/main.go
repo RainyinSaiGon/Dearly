@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -21,6 +22,7 @@ import (
 	"github.com/dearly/backend/pkg/events"
 	firebasepkg "github.com/dearly/backend/pkg/firebase"
 	jwtpkg "github.com/dearly/backend/pkg/jwt"
+	"github.com/dearly/backend/pkg/ratelimit"
 	redisclient "github.com/dearly/backend/pkg/redis"
 	"github.com/gin-gonic/gin"
 )
@@ -65,7 +67,19 @@ func main() {
 	voiceService := voice.NewService(db, env("AI_SERVICE_URL", "http://ai-service:5000"), publisher)
 	elderResolver := access.Resolver{DB: db}
 
+	publicVoiceDailyLimit, err := strconv.Atoi(env("VOICE_PUBLIC_DAILY_LIMIT", "2000"))
+	if err != nil || publicVoiceDailyLimit < 0 {
+		log.Fatal("VOICE_PUBLIC_DAILY_LIMIT must be zero or a positive number")
+	}
+	limiter := ratelimit.New(redisClient)
+	voiceHandler := voice.NewHandler(voiceService)
+
 	router := gin.New()
+	// Rate limits rely on the client IP, so forwarded headers count only when
+	// they come from a known proxy.
+	if err := router.SetTrustedProxies(trustedProxies(os.Getenv("TRUSTED_PROXIES"))); err != nil {
+		log.Fatalf("TRUSTED_PROXIES: %v", err)
+	}
 	router.Use(gin.Logger(), gin.Recovery())
 	router.GET("/health", func(c *gin.Context) {
 		ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
@@ -83,13 +97,13 @@ func main() {
 
 	v1 := router.Group("/api/v1")
 	auth.NewHandler(authService).RegisterRoutes(v1.Group("/auth"))
-	voice.NewHandler(voiceService).RegisterPublicRoutes(v1.Group("/public/voice"))
+	voiceHandler.RegisterPublicRoutes(v1.Group("/public/voice"), limiter.Middleware(voice.PublicLimits(publicVoiceDailyLimit)...))
 	protected := v1.Group("", auth.JWTMiddleware(jwtService))
 	user.NewHandler(userService).RegisterRoutes(protected.Group("/users"))
 	contact.NewHandler(contactService, elderResolver).RegisterRoutes(protected.Group("/contacts"))
 	medication.NewHandler(medicationService, elderResolver, voiceService).RegisterRoutes(protected.Group("/medications"))
 	notification.NewHandler(notificationService).RegisterRoutes(protected.Group("/notifications"))
-	voice.NewHandler(voiceService).RegisterRoutes(protected.Group("/voice"))
+	voiceHandler.RegisterRoutes(protected.Group("/voice"), limiter.Middleware(voice.UserLimits()...))
 
 	server := &http.Server{
 		Addr: ":" + env("SERVER_PORT", "8080"), Handler: router,
@@ -115,4 +129,15 @@ func env(name, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+// trustedProxies splits a comma-separated list of proxy IPs or CIDR ranges.
+func trustedProxies(value string) []string {
+	var proxies []string
+	for _, proxy := range strings.Split(value, ",") {
+		if proxy = strings.TrimSpace(proxy); proxy != "" {
+			proxies = append(proxies, proxy)
+		}
+	}
+	return proxies
 }
