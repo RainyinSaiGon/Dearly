@@ -4,7 +4,7 @@ import com.dearly.app.data.remote.DearlyApi
 import com.dearly.app.data.remote.ElderLinkCodeDto
 import com.dearly.app.data.remote.ElderLinkRequest
 import com.dearly.app.data.remote.FcmTokenRequest
-import com.dearly.app.data.remote.RefreshRequest
+import com.dearly.app.data.remote.LogoutRequest
 import com.dearly.app.data.remote.SessionRequest
 import com.dearly.app.data.remote.UserDto
 import com.dearly.app.data.session.TokenStore
@@ -12,6 +12,7 @@ import com.dearly.app.domain.model.UserRole
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -50,11 +51,18 @@ class AuthRepository @Inject constructor(
 
     suspend fun signOut() {
         tokenStore.refreshToken()?.let { token ->
-            runCatching { api.logout(RefreshRequest(token)) }
+            val fcmToken = quickly { FirebaseMessaging.getInstance().token.await() }
+            runCatching { api.logout(LogoutRequest(token, fcmToken)) }
         }
+        // Also stops pushes to this phone if the backend could not be reached.
+        quickly { FirebaseMessaging.getInstance().deleteToken().await() }
         tokenStore.clear()
         FirebaseAuth.getInstance().signOut()
     }
+
+    /** Signing out must not hang or fail because Firebase cannot be reached. */
+    private suspend fun <T> quickly(block: suspend () -> T): T? =
+        runCatching { withTimeoutOrNull(5_000) { block() } }.getOrNull()
 
     fun userId(): String? = tokenStore.userId()
     fun role(): String? = tokenStore.role()

@@ -9,7 +9,7 @@ import com.dearly.app.data.local.MedicationEntity
 import com.dearly.app.data.remote.DearlyApi
 import com.dearly.app.data.remote.DoseRequest
 import com.dearly.app.data.remote.FcmTokenRequest
-import com.dearly.app.data.remote.RefreshRequest
+import com.dearly.app.data.remote.LogoutRequest
 import com.dearly.app.data.repository.MedicationRepository
 import com.dearly.app.domain.model.MedicationLog
 import com.google.gson.Gson
@@ -46,7 +46,7 @@ class NoContentResponseTest {
             "deleteMedication" to { api.deleteMedication("id", null) },
             "deleteContact" to { api.deleteContact("id", null) },
             "unlinkElder" to { api.unlinkElder("id") },
-            "logout" to { api.logout(RefreshRequest("token")) },
+            "logout" to { api.logout(LogoutRequest("token", "phone")) },
             "registerFcmToken" to { api.registerFcmToken(FcmTokenRequest("token")) }
         )
         val failures = calls.mapNotNull { (name, call) ->

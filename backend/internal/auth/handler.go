@@ -67,13 +67,18 @@ func (h *Handler) RefreshToken(c *gin.Context) {
 	c.JSON(http.StatusOK, session)
 }
 
+type logoutRequest struct {
+	RefreshToken string `json:"refresh_token" binding:"required"`
+	FCMToken     string `json:"fcm_token"`
+}
+
 func (h *Handler) Logout(c *gin.Context) {
-	var request refreshRequest
+	var request logoutRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_request"})
 		return
 	}
-	if err := h.service.Revoke(c.Request.Context(), request.RefreshToken); err != nil {
+	if err := h.service.Logout(c.Request.Context(), request.RefreshToken, request.FCMToken); err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid_refresh_token"})
 		return
 	}

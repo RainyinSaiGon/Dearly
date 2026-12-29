@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/dearly/backend/pkg/appclock"
+	"github.com/dearly/backend/pkg/pushtoken"
 )
 
 var (
@@ -117,18 +118,30 @@ func (s *Service) GetByID(ctx context.Context, userID string) (*Profile, error) 
 }
 
 func (s *Service) Update(ctx context.Context, userID string, updates Updates) (*Profile, error) {
-	_, err := s.db.ExecContext(ctx, `
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("update profile: %w", err)
+	}
+	defer tx.Rollback()
+	_, err = tx.ExecContext(ctx, `
 		UPDATE users SET
 			name=COALESCE($2, name),
 			age=COALESCE($3, age),
 			city=COALESCE($4, city),
 			avatar_url=COALESCE($5, avatar_url),
-			fcm_token=COALESCE($6, fcm_token),
 			updated_at=NOW()
 		WHERE id=$1`,
-		userID, updates.Name, updates.Age, updates.City, updates.AvatarURL, updates.FCMToken,
+		userID, updates.Name, updates.Age, updates.City, updates.AvatarURL,
 	)
 	if err != nil {
+		return nil, fmt.Errorf("update profile: %w", err)
+	}
+	if updates.FCMToken != nil {
+		if err := pushtoken.Assign(ctx, tx, userID, *updates.FCMToken); err != nil {
+			return nil, fmt.Errorf("update push token: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("update profile: %w", err)
 	}
 	return s.GetByID(ctx, userID)

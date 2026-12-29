@@ -21,7 +21,7 @@ interface DearlyApi {
     suspend fun refresh(@Body request: RefreshRequest): SessionDto
 
     @POST("auth/logout")
-    suspend fun logout(@Body request: RefreshRequest)
+    suspend fun logout(@Body request: LogoutRequest)
 
     @GET("users/me/elders")
     suspend fun elders(): List<UserDto>
