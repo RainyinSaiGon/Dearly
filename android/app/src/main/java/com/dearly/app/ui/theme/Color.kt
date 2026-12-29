@@ -4,7 +4,6 @@ import androidx.compose.ui.graphics.Color
 
 // Primary Colors - Daybreak blues
 val PrimaryTeal = Color(0xFF294EC6)
-val PrimaryLightTeal = Color(0xFFADC4FF)
 val PrimaryDarkTeal = Color(0xFF162750)
 
 // Secondary Colors - Warm Elder-Friendly Amber & Coral Accent
@@ -22,8 +21,3 @@ val LightBackground = Color(0xFFF8FAFC)
 val LightSurface = Color(0xFFFFFFFF)
 val TextPrimaryDark = Color(0xFF0F172A)
 val TextSecondaryMuted = Color(0xFF475569)
-
-// Dark Theme Colors
-val DarkBackground = Color(0xFF0F172A)
-val DarkSurface = Color(0xFF1E293B)
-val TextPrimaryLight = Color(0xFFF8FAFC)

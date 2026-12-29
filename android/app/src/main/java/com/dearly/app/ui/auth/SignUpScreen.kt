@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,6 +46,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -120,8 +123,11 @@ fun SignUpScreen(
                     .padding(horizontal = 24.dp, vertical = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                SignUpField(fullName, { fullName = it }, "Họ và tên", "Nhập họ và tên", Icons.Default.Person)
-                SignUpField(phoneNumber, { phoneNumber = it }, "Số điện thoại", "Nhập số điện thoại", Icons.Default.Phone)
+                SignUpField(fullName, { fullName = it }, "Họ và tên", "Nhập họ và tên", Icons.Default.Person,
+                    KeyboardOptions(capitalization = KeyboardCapitalization.Words,
+                        keyboardType = KeyboardType.Text, imeAction = ImeAction.Next))
+                SignUpField(phoneNumber, { phoneNumber = it }, "Số điện thoại", "Nhập số điện thoại", Icons.Default.Phone,
+                    KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done))
                 Text(
                     "Nhập số điện thoại, ví dụ 0818916621.",
                     color = Color(0xFF6B7280),
@@ -233,7 +239,8 @@ private fun SignUpField(
     onValueChange: (String) -> Unit,
     label: String,
     placeholder: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    keyboardOptions: KeyboardOptions
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, color = Color(0xFF41474E), fontSize = 14.sp, fontWeight = FontWeight.Medium)
@@ -242,9 +249,9 @@ private fun SignUpField(
             onValueChange = onValueChange,
             placeholder = { Text(placeholder, color = Color(0xFF6B7280), fontSize = 15.sp) },
             leadingIcon = { Icon(icon, null, tint = SignUpBlue, modifier = Modifier.size(21.dp)) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            keyboardOptions = keyboardOptions,
             singleLine = true,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             shape = RoundedCornerShape(8.dp)
         )
     }
