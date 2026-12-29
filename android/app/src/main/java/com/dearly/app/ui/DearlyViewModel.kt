@@ -45,7 +45,9 @@ data class AppUiState(
     val voicePersonalization: VoicePersonalizationDto? = null,
     val voiceRequiresVerification: Boolean = false,
     val pendingMedicationLog: MedicationLog? = null,
-    val voiceEnrollmentCount: Int = 0
+    val voiceEnrollmentCount: Int = 0,
+    /** Whether this elder has a PIN, or null while unknown. */
+    val pinSet: Boolean? = null
 )
 
 @HiltViewModel
@@ -322,7 +324,7 @@ class DearlyViewModel @Inject constructor(
             }
             voiceRepository.verify(audio, "MARK_TAKEN")
         } catch (error: HttpException) {
-            val message = verificationProblem(error.code()) ?: throw error
+            val message = verificationProblem(error.code(), pinSet) ?: throw error
             _uiState.value = _uiState.value.copy(
                 voiceMessage = message,
                 voiceRequiresVerification = true,
@@ -334,7 +336,7 @@ class DearlyViewModel @Inject constructor(
         }
         if (!verification.passed || verification.verificationGrant.isNullOrBlank()) {
             _uiState.value = _uiState.value.copy(
-                voiceMessage = VOICE_NOT_VERIFIED,
+                voiceMessage = voiceNotVerified(pinSet),
                 voiceRequiresVerification = true,
                 error = null
             )
@@ -411,11 +413,11 @@ class DearlyViewModel @Inject constructor(
             }
             voiceRepository.verify(audio, "MARK_TAKEN")
         } catch (error: HttpException) {
-            error(verificationProblem(error.code()) ?: throw error)
+            error(verificationProblem(error.code(), pinSet) ?: throw error)
         } finally {
             audio.delete()
         }
-        check(verification.passed) { VOICE_NOT_VERIFIED }
+        check(verification.passed) { voiceNotVerified(pinSet) }
         val grant = checkNotNull(verification.verificationGrant?.takeIf { it.isNotBlank() }) {
             "Chưa thể xác nhận liều thuốc. Bác vui lòng thử lại."
         }
@@ -427,8 +429,50 @@ class DearlyViewModel @Inject constructor(
         onSuccess()
     }
 
+    fun markTakenWithPin(log: MedicationLog, pin: String, onSuccess: () -> Unit) = launch {
+        try {
+            medicationRepository.markTaken(selectedElderId.value, log, pin = pin)
+        } catch (error: HttpException) {
+            if (error.code() == 409) medicationRepository.refreshQuietly(selectedElderId.value)
+            if (error.code() == 412) _uiState.value = _uiState.value.copy(pinSet = false)
+            error(pinProblem(error.code()) ?: throw error)
+        }
+        onSuccess()
+    }
+
+    private val pinSet get() = _uiState.value.pinSet == true
+
+    /** Runs in the background, so a failure only leaves the last known answer. */
+    fun refreshPinStatus() {
+        viewModelScope.launch {
+            runCatching { authRepository.isPinSet() }
+                .onSuccess { _uiState.value = _uiState.value.copy(pinSet = it) }
+        }
+    }
+
+    fun setPin(currentPin: String?, pin: String, onSuccess: () -> Unit) = launch {
+        try {
+            authRepository.setPin(currentPin, pin)
+        } catch (error: HttpException) {
+            // The server asks for the current PIN only if there is one.
+            if (error.code() == 403) _uiState.value = _uiState.value.copy(pinSet = true)
+            error(pinProblem(error.code()) ?: throw error)
+        }
+        _uiState.value = _uiState.value.copy(pinSet = true)
+        onSuccess()
+    }
+
+    fun removeElderPin(elderId: String, onSuccess: () -> Unit) = launch {
+        authRepository.removeElderPin(elderId)
+        onSuccess()
+    }
+
+    fun clearError() {
+        _uiState.value = _uiState.value.copy(error = null)
+    }
+
     fun markTakenAsCaregiver(log: MedicationLog) = launch {
-        medicationRepository.markTaken(selectedElderId.value, log, verificationGrant = null)
+        medicationRepository.markTaken(selectedElderId.value, log)
     }
 
     fun enrollVoice(audio: File) = launch {

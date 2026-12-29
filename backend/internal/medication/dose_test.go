@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/dearly/backend/internal/auth"
+	"github.com/dearly/backend/internal/pin"
 	"github.com/dearly/backend/pkg/database/dbtest"
 	"github.com/gin-gonic/gin"
 )
@@ -62,7 +63,7 @@ func (f *doseFixture) post(t *testing.T, elder, action, scheduledTime string) in
 		c.Set(auth.ContextUserID, elder)
 		c.Set(auth.ContextRole, "ELDER")
 	})
-	NewHandler(NewService(f.db, f.events), fixedElder(elder), acceptingGrantConsumer{}).RegisterRoutes(router.Group("/medications"))
+	NewHandler(NewService(f.db, f.events), fixedElder(elder), acceptingGrantConsumer{}, pin.NewService(f.db)).RegisterRoutes(router.Group("/medications"))
 	request := httptest.NewRequest(http.MethodPost, "/medications/"+f.dose.MedicationID+"/"+action,
 		strings.NewReader(`{"scheduled_time":"`+scheduledTime+`"}`))
 	recorder := httptest.NewRecorder()

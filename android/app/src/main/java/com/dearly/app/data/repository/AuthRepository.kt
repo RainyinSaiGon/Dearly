@@ -5,6 +5,7 @@ import com.dearly.app.data.remote.ElderLinkCodeDto
 import com.dearly.app.data.remote.ElderLinkRequest
 import com.dearly.app.data.remote.FcmTokenRequest
 import com.dearly.app.data.remote.LogoutRequest
+import com.dearly.app.data.remote.PinRequest
 import com.dearly.app.data.remote.SessionRequest
 import com.dearly.app.data.remote.UserDto
 import com.dearly.app.data.session.TokenStore
@@ -51,6 +52,12 @@ class AuthRepository @Inject constructor(
     suspend fun linkElder(code: String): UserDto = api.linkElder(ElderLinkRequest(code))
 
     suspend fun unlinkElder(elderId: String) = api.unlinkElder(elderId)
+
+    suspend fun isPinSet(): Boolean = api.pinStatus().isSet
+
+    suspend fun setPin(currentPin: String?, pin: String) = api.setPin(PinRequest(pin, currentPin))
+
+    suspend fun removeElderPin(elderId: String) = api.removeElderPin(elderId)
 
     suspend fun signOut() {
         tokenStore.refreshToken()?.let { token ->

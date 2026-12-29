@@ -34,16 +34,30 @@ internal fun MedicationLog.isDue(now: Instant): Boolean = runCatching {
     !OffsetDateTime.parse(scheduledTime).toInstant().isAfter(now)
 }.getOrDefault(false)
 
-private const val ASK_FAMILY = "bác nhờ người thân xác nhận giúp trên điện thoại của họ nhé."
+// What an elder can do when voice does not work.
+private fun otherWay(pinSet: Boolean) =
+    if (pinSet) "bác mở Lịch thuốc và dùng mã PIN nhé."
+    else "bác nhờ người thân xác nhận giúp trên điện thoại của họ nhé."
 
-internal const val VOICE_NOT_VERIFIED =
-    "Dearly chưa xác minh được giọng nói. Bác hãy nói ‘Đúng rồi’ thêm một lần. Nếu vẫn chưa được, $ASK_FAMILY"
+internal fun voiceNotVerified(pinSet: Boolean) =
+    "Dearly chưa xác minh được giọng nói. Bác hãy nói ‘Đúng rồi’ thêm một lần. Nếu vẫn chưa được, ${otherWay(pinSet)}"
 
 /** What to tell the elder when voice verification is refused, or null for other errors. */
-internal fun verificationProblem(status: Int): String? = when (status) {
+internal fun verificationProblem(status: Int, pinSet: Boolean): String? = when (status) {
     409 -> "Bản ghi này đã được dùng để xác minh. Bác hãy nói lại ‘Đúng rồi’ nhé."
     422 -> "Dearly chưa nghe rõ. Bác hãy nói ‘Đúng rồi’ gần micro hơn nhé."
-    429 -> "Dearly tạm dừng xác minh để bảo vệ tài khoản. Bác hãy thử lại sau 15 phút, hoặc $ASK_FAMILY"
+    429 -> "Dearly tạm dừng xác minh để bảo vệ tài khoản. Bác hãy thử lại sau 15 phút, hoặc ${otherWay(pinSet)}"
+    else -> null
+}
+
+internal const val PIN_LENGTH = 4
+
+/** What to tell the elder when the PIN is refused, or null for other errors. */
+internal fun pinProblem(status: Int): String? = when (status) {
+    403 -> "Mã PIN chưa đúng. Bác hãy nhập lại nhé."
+    409 -> "Liều này đã được xác nhận rồi."
+    412 -> "Bác chưa có mã PIN. Bác hãy đặt mã trong Cài đặt nhé."
+    429 -> "Bác đã nhập sai nhiều lần nên mã PIN tạm khóa. Bác hãy thử lại sau 15 phút, hoặc ${otherWay(false)}"
     else -> null
 }
 

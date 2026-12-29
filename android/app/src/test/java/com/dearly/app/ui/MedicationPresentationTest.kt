@@ -57,7 +57,8 @@ class MedicationPresentationTest {
 
     @Test
     fun `a locked out elder is told to ask the family`() {
-        assertEquals(true, verificationProblem(429)?.contains("người thân"))
-        assertEquals(null, verificationProblem(500))
+        assertEquals(true, verificationProblem(429, pinSet = false)?.contains("người thân"))
+        assertEquals(true, verificationProblem(429, pinSet = true)?.contains("mã PIN"))
+        assertEquals(null, verificationProblem(500, pinSet = false))
     }
 }

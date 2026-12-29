@@ -128,10 +128,15 @@ class MedicationRepository @Inject constructor(
         refresh(elderId)
     }
 
-    /** Elders need a [verificationGrant] from their voice; linked caregivers do not. */
-    suspend fun markTaken(elderId: String?, log: MedicationLog, verificationGrant: String?) {
+    /** Elders need a [verificationGrant] from their voice, or their [pin]; linked caregivers need neither. */
+    suspend fun markTaken(
+        elderId: String?,
+        log: MedicationLog,
+        verificationGrant: String? = null,
+        pin: String? = null
+    ) {
         try {
-            api.markTaken(log.medicationId, verificationGrant, DoseRequest(elderId, log.scheduledTime))
+            api.markTaken(log.medicationId, verificationGrant, DoseRequest(elderId, log.scheduledTime, pin))
         } catch (error: HttpException) {
             if (error.code() != 404) throw error
             refreshQuietly(elderId)

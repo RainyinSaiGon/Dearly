@@ -86,19 +86,28 @@ class MedicationRepositoryTest {
     }
 
     @Test
-    fun `a caregiver confirms without a voice grant`() = runBlocking {
+    fun `a dose is confirmed without a voice grant`() = runBlocking {
         val api = Retrofit.Builder().baseUrl(server.url("/"))
             .addConverterFactory(GsonConverterFactory.create()).build().create(DearlyApi::class.java)
         val time = "2026-12-29T01:00:00Z"
         server.enqueue(MockResponse().setResponseCode(204))
         server.enqueue(MockResponse().setBody("[]"))
+        server.enqueue(MockResponse().setResponseCode(204))
+        server.enqueue(MockResponse().setBody("[]"))
+        val repository = MedicationRepository(api, database, dao, Gson())
+        val dose = MedicationLog(time, "m", "Amlodipine", time)
 
-        MedicationRepository(api, database, dao, Gson())
-            .markTaken("elder", MedicationLog(time, "m", "Amlodipine", time), null)
+        repository.markTaken("elder", dose)
+        repository.markTaken("elder", dose, pin = "1234")
 
         val request = server.takeRequest()
         assertEquals("/medications/m/taken", request.path)
         assertEquals(null, request.getHeader("X-Voice-Grant"))
         assertEquals("""{"elder_id":"elder","scheduled_time":"$time"}""", request.body.readUtf8())
+        server.takeRequest() // The refresh
+        assertEquals(
+            """{"elder_id":"elder","scheduled_time":"$time","pin":"1234"}""",
+            server.takeRequest().body.readUtf8()
+        )
     }
 }

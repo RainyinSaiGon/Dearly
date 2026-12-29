@@ -57,8 +57,14 @@ speech using its local `vi-VN` TextToSpeech engine. For a
 protected intent, the elder sends a second recording to `POST /voice/verify` with `intent`.
 A successful verification returns a random, two-minute, one-use grant. Protected endpoints
 consume the grant from `X-Voice-Grant`; for example, `POST /medications/:id/taken` needs
-an elder's own `MARK_TAKEN` grant. A linked caregiver can confirm a dose without a grant. The dose
-stores who confirmed it and how (`VOICE` or `CAREGIVER`). The database stores only the grant's SHA-256 hash.
+an elder's own `MARK_TAKEN` grant. A linked caregiver can confirm a dose without a grant, and an
+elder can send `pin` in the body instead of a grant. The dose stores who confirmed it and how
+(`VOICE`, `PIN` or `CAREGIVER`). The database stores only the grant's SHA-256 hash.
+
+An elder sets a four-digit PIN with `PUT /users/me/pin` (`pin`, and `current_pin` to change it).
+`GET /users/me/pin` tells only whether one is set. Five wrong PINs lock it for 15 minutes. If the
+elder forgets it, a linked caregiver removes it with `DELETE /users/me/elders/:elderID/pin`, and the
+elder sets a new one. The database stores only a bcrypt hash.
 
 An elder creates a ten-minute, one-use caregiver code with `POST /api/v1/users/me/link-code`.
 A caregiver redeems `{"link_code":"ABCD-2345"}` with `POST /api/v1/users/me/elders` and

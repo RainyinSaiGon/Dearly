@@ -16,6 +16,7 @@ import (
 	"github.com/dearly/backend/internal/contact"
 	"github.com/dearly/backend/internal/medication"
 	"github.com/dearly/backend/internal/notification"
+	"github.com/dearly/backend/internal/pin"
 	"github.com/dearly/backend/internal/user"
 	"github.com/dearly/backend/internal/voice"
 	"github.com/dearly/backend/pkg/database"
@@ -64,6 +65,7 @@ func main() {
 	contactService := contact.NewService(db, publisher)
 	medicationService := medication.NewService(db, publisher)
 	notificationService := notification.NewService(db, firebaseClients.Messaging)
+	pinService := pin.NewService(db)
 	voiceService := voice.NewService(db, env("AI_SERVICE_URL", "http://ai-service:5000"), publisher)
 	elderResolver := access.Resolver{DB: db}
 
@@ -100,8 +102,9 @@ func main() {
 	voiceHandler.RegisterPublicRoutes(v1.Group("/public/voice"), limiter.Middleware(voice.PublicLimits(publicVoiceDailyLimit)...))
 	protected := v1.Group("", auth.JWTMiddleware(jwtService))
 	user.NewHandler(userService).RegisterRoutes(protected.Group("/users"))
+	pin.NewHandler(pinService, elderResolver).RegisterRoutes(protected.Group("/users"))
 	contact.NewHandler(contactService, elderResolver).RegisterRoutes(protected.Group("/contacts"))
-	medication.NewHandler(medicationService, elderResolver, voiceService).RegisterRoutes(protected.Group("/medications"))
+	medication.NewHandler(medicationService, elderResolver, voiceService, pinService).RegisterRoutes(protected.Group("/medications"))
 	notification.NewHandler(notificationService).RegisterRoutes(protected.Group("/notifications"))
 	voiceHandler.RegisterRoutes(protected.Group("/voice"), limiter.Middleware(voice.UserLimits()...))
 
