@@ -58,9 +58,8 @@ func main() {
 			_ = reader.CommitMessages(ctx, message)
 			continue
 		}
-		if err := service.HandleEvent(ctx, event); err != nil {
-			log.Printf("handle event %s: %v", event.ID, err)
-			continue
+		if err := service.HandleWithRetry(ctx, event); err != nil {
+			return // Shutting down: the event is not committed, so it is read again.
 		}
 		if err := reader.CommitMessages(ctx, message); err != nil {
 			log.Printf("commit event %s: %v", event.ID, err)

@@ -83,7 +83,9 @@ All records use topic `dearly.domain-events` and this envelope:
 }
 ```
 
-Events currently cover sessions, contacts, medications, and voice operations. The notification worker consumes medication events with the consumer group `notification-worker`; processed event IDs are recorded for idempotency.
+Events currently cover sessions, contacts, medications, and voice operations. The notification worker consumes medication events with the consumer group `notification-worker`; processed event IDs are recorded for idempotency. Caregiver alerts that fail for a temporary reason are retried for about eight minutes, without repeating those already sent.
+
+A push token belongs to at most one user. Logout accepts an optional `fcm_token` and removes that phone from the account; tokens that Firebase reports as unregistered are removed as well.
 
 Kafka is intentionally asynchronous. REST commands commit their authoritative state to PostgreSQL first, so Android receives a deterministic result even when notification delivery is delayed.
 
@@ -104,6 +106,15 @@ Cleartext traffic is enabled only for debug builds. Release builds require an HT
 
 ```powershell
 .\gradlew.bat assembleRelease -PDEARLY_RELEASE_API_BASE_URL=https://api.example.com/api/v1/
+```
+
+## Database tests
+
+Tests that need PostgreSQL are skipped unless `TEST_DATABASE_URL` is set. Each one uses its own
+temporary schema:
+
+```sh
+TEST_DATABASE_URL="postgres://user:password@localhost:5432/dbname?sslmode=disable" go test ./...
 ```
 
 ## Voice request limits

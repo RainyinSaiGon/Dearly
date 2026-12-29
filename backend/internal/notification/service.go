@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"firebase.google.com/go/v4/messaging"
 	"github.com/dearly/backend/pkg/appclock"
 	"github.com/dearly/backend/pkg/events"
+	"github.com/dearly/backend/pkg/pushtoken"
 )
 
 // The Android app creates channels with these IDs.
@@ -19,26 +21,37 @@ const (
 	familyChannel   = "family_updates"
 )
 
+// Names under which handled events are stored in processed_events. Alerts are
+// stored per caregiver, so that a retry reaches only those who were missed.
+const (
+	workerConsumer = "notification-worker"
+	caregiverAlert = "caregiver-alert:"
+)
+
+// The Firebase client also retries short outages itself.
+var retryDelays = []time.Duration{5 * time.Second, 30 * time.Second, 2 * time.Minute, 5 * time.Minute}
+
 type Service struct {
 	db        *sql.DB
 	messaging *messaging.Client
 	location  *time.Location
+	wait      func(context.Context, time.Duration) error
 }
 
 func NewService(db *sql.DB, messagingClient *messaging.Client) *Service {
-	return &Service{db: db, messaging: messagingClient, location: appclock.LocationFromEnv()}
+	return &Service{db: db, messaging: messagingClient, location: appclock.LocationFromEnv(), wait: wait}
 }
 
 func (s *Service) RegisterToken(ctx context.Context, userID, token string) error {
-	result, err := s.db.ExecContext(ctx, `UPDATE users SET fcm_token=$2, updated_at=NOW() WHERE id=$1`, userID, token)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	count, _ := result.RowsAffected()
-	if count == 0 {
-		return sql.ErrNoRows
+	defer tx.Rollback()
+	if err := pushtoken.Assign(ctx, tx, userID, token); err != nil {
+		return err
 	}
-	return nil
+	return tx.Commit()
 }
 
 func (s *Service) List(ctx context.Context, userID string) ([]map[string]any, error) {
@@ -75,8 +88,7 @@ func (s *Service) SendMedicationReminder(ctx context.Context, elderID, medicatio
 	if !token.Valid || token.String == "" {
 		return nil
 	}
-	_, err := s.messaging.Send(ctx, s.reminderMessage(token.String, medicationID, medName, scheduled))
-	return err
+	return s.send(ctx, elderID, s.reminderMessage(token.String, medicationID, medName, scheduled))
 }
 
 func (s *Service) reminderMessage(token, medicationID, medName string, scheduled time.Time) *messaging.Message {
@@ -101,30 +113,71 @@ func androidConfig(channel string) *messaging.AndroidConfig {
 	}
 }
 
-func (s *Service) SendToCaregivers(ctx context.Context, elderID, message string) error {
+// SendToCaregivers alerts every linked caregiver once per event. It returns an
+// error if any alert should be tried again; those already sent are skipped then.
+func (s *Service) SendToCaregivers(ctx context.Context, eventID, elderID, message string) error {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT u.fcm_token FROM users u
+		SELECT u.id::text, u.fcm_token FROM users u
 		JOIN caregiver_elder_links l ON l.caregiver_id=u.id
-		WHERE l.elder_id=$1 AND u.fcm_token IS NOT NULL`, elderID)
+		WHERE l.elder_id=$1 AND u.fcm_token IS NOT NULL
+		  AND NOT EXISTS (
+		    SELECT 1 FROM processed_events
+		    WHERE consumer_name=$2 || u.id::text AND event_id=$3)
+		ORDER BY u.id`, elderID, caregiverAlert, eventID)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
+	type caregiver struct{ id, token string }
+	var caregivers []caregiver
 	for rows.Next() {
-		var token string
-		if err := rows.Scan(&token); err != nil {
+		var item caregiver
+		if err := rows.Scan(&item.id, &item.token); err != nil {
 			return err
 		}
-		if _, err := s.messaging.Send(ctx, &messaging.Message{
-			Token:        token,
+		caregivers = append(caregivers, item)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	var failures []error
+	for _, item := range caregivers {
+		err := s.send(ctx, item.id, &messaging.Message{
+			Token:        item.token,
 			Notification: &messaging.Notification{Title: "Dearly", Body: message},
 			Data:         map[string]string{"action": "ELDER_STATUS", "elder_id": elderID},
 			Android:      androidConfig(familyChannel),
-		}); err != nil {
-			return err
+		})
+		if messaging.IsInvalidArgument(err) {
+			// Firebase will refuse this message every time.
+			log.Printf("alert caregiver %s: %v", item.id, err)
+			err = nil
+		}
+		if err == nil {
+			err = s.markProcessed(ctx, caregiverAlert+item.id, eventID)
+		}
+		if err != nil {
+			failures = append(failures, fmt.Errorf("alert caregiver %s: %w", item.id, err))
 		}
 	}
-	return rows.Err()
+	return errors.Join(failures...)
+}
+
+// send forgets the token of a phone that Firebase no longer knows, which is not
+// an error: there is nobody to deliver to.
+func (s *Service) send(ctx context.Context, userID string, message *messaging.Message) error {
+	_, err := s.messaging.Send(ctx, message)
+	if messaging.IsUnregistered(err) || messaging.IsSenderIDMismatch(err) {
+		return pushtoken.Release(ctx, s.db, userID, message.Token)
+	}
+	return err
+}
+
+func (s *Service) markProcessed(ctx context.Context, consumer, eventID string) error {
+	_, err := s.db.ExecContext(ctx, `
+		INSERT INTO processed_events(consumer_name,event_id) VALUES($1,$2)
+		ON CONFLICT DO NOTHING`, consumer, eventID)
+	return err
 }
 
 func (s *Service) DispatchDueReminders(ctx context.Context) error {
@@ -165,16 +218,39 @@ func (s *Service) DispatchDueReminders(ctx context.Context) error {
 	return rows.Err()
 }
 
-func (s *Service) HandleEvent(ctx context.Context, event events.Event) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
+// HandleWithRetry handles an event, repeating it after temporary failures. It
+// returns an error only when ctx ends, so that the event is read again later.
+func (s *Service) HandleWithRetry(ctx context.Context, event events.Event) error {
+	for attempt := 0; ; attempt++ {
+		err := s.HandleEvent(ctx, event)
+		if err == nil {
+			return nil
+		}
+		log.Printf("handle event %s: %v", event.ID, err)
+		if attempt == len(retryDelays) {
+			log.Printf("give up on event %s", event.ID)
+			return nil
+		}
+		if err := s.wait(ctx, retryDelays[attempt]); err != nil {
+			return err
+		}
 	}
-	defer tx.Rollback()
+}
+
+func wait(ctx context.Context, delay time.Duration) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(delay):
+		return nil
+	}
+}
+
+func (s *Service) HandleEvent(ctx context.Context, event events.Event) error {
 	var exists bool
-	if err := tx.QueryRowContext(ctx, `
-		SELECT EXISTS(SELECT 1 FROM processed_events WHERE consumer_name='notification-worker' AND event_id=$1)`,
-		event.ID).Scan(&exists); err != nil {
+	if err := s.db.QueryRowContext(ctx, `
+		SELECT EXISTS(SELECT 1 FROM processed_events WHERE consumer_name=$1 AND event_id=$2)`,
+		workerConsumer, event.ID).Scan(&exists); err != nil {
 		return err
 	}
 	if exists {
@@ -186,17 +262,11 @@ func (s *Service) HandleEvent(ctx context.Context, event events.Event) error {
 			MedicationName string `json:"medication_name"`
 		}
 		if err := json.Unmarshal(event.Data, &payload); err != nil {
-			return err
-		}
-		if err := s.SendToCaregivers(ctx, payload.ElderID, fmt.Sprintf("Đã uống %s", payload.MedicationName)); err != nil {
+			// Reading it again would not help.
+			log.Printf("decode event %s: %v", event.ID, err)
+		} else if err := s.SendToCaregivers(ctx, event.ID, payload.ElderID, fmt.Sprintf("Đã uống %s", payload.MedicationName)); err != nil {
 			return err
 		}
 	}
-	_, err = tx.ExecContext(ctx, `
-		INSERT INTO processed_events(consumer_name,event_id) VALUES('notification-worker',$1)
-		ON CONFLICT DO NOTHING`, event.ID)
-	if err != nil {
-		return err
-	}
-	return tx.Commit()
+	return s.markProcessed(ctx, workerConsumer, event.ID)
 }

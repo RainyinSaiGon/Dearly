@@ -8,6 +8,10 @@ data class SessionRequest(
 )
 
 data class RefreshRequest(@SerializedName("refresh_token") val refreshToken: String)
+data class LogoutRequest(
+    @SerializedName("refresh_token") val refreshToken: String,
+    @SerializedName("fcm_token") val fcmToken: String?
+)
 
 data class SessionDto(
     @SerializedName("access_token") val accessToken: String,

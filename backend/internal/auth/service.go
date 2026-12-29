@@ -12,6 +12,7 @@ import (
 	firebaseauth "firebase.google.com/go/v4/auth"
 	"github.com/dearly/backend/pkg/events"
 	jwtpkg "github.com/dearly/backend/pkg/jwt"
+	"github.com/dearly/backend/pkg/pushtoken"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -159,12 +160,16 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (*Session, e
 	return s.issueSession(ctx, user)
 }
 
-func (s *Service) Revoke(ctx context.Context, refreshToken string) error {
+// Logout ends the session and stops push notifications to the phone.
+func (s *Service) Logout(ctx context.Context, refreshToken, pushToken string) error {
 	claims, err := s.jwt.ValidateToken(refreshToken)
 	if err != nil || claims.TokenType != "refresh" {
 		return ErrInvalidToken
 	}
-	return s.redis.Del(ctx, refreshKey(claims.ID)).Err()
+	return errors.Join(
+		pushtoken.Release(ctx, s.db, claims.UserID, pushToken),
+		s.redis.Del(ctx, refreshKey(claims.ID)).Err(),
+	)
 }
 
 func (s *Service) issueSession(ctx context.Context, user User) (*Session, error) {
