@@ -1,6 +1,7 @@
 package medication
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -8,12 +9,18 @@ import (
 
 	"github.com/dearly/backend/internal/access"
 	"github.com/dearly/backend/internal/auth"
+	"github.com/dearly/backend/internal/pin"
 	"github.com/dearly/backend/pkg/database/dbtest"
 	"github.com/gin-gonic/gin"
 )
 
 // confirmAs confirms the dose with the real access rules and no valid grant.
 func (f *doseFixture) confirmAs(t *testing.T, userID, role string) (code int, grantUsed bool) {
+	t.Helper()
+	return f.confirmWithPIN(t, userID, role, "")
+}
+
+func (f *doseFixture) confirmWithPIN(t *testing.T, userID, role, enteredPIN string) (code int, grantUsed bool) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
@@ -22,10 +29,10 @@ func (f *doseFixture) confirmAs(t *testing.T, userID, role string) (code int, gr
 		c.Set(auth.ContextRole, role)
 	})
 	grants := &rejectingGrantConsumer{}
-	NewHandler(NewService(f.db, f.events), access.Resolver{DB: f.db}, grants).RegisterRoutes(router.Group("/medications"))
+	NewHandler(NewService(f.db, f.events), access.Resolver{DB: f.db}, grants, pin.NewService(f.db)).RegisterRoutes(router.Group("/medications"))
 	recorder := httptest.NewRecorder()
 	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/medications/"+f.dose.MedicationID+"/taken",
-		strings.NewReader(`{"elder_id":"`+f.elder+`","scheduled_time":"`+f.dose.ScheduledTime+`"}`)))
+		strings.NewReader(`{"elder_id":"`+f.elder+`","scheduled_time":"`+f.dose.ScheduledTime+`","pin":"`+enteredPIN+`"}`)))
 	return recorder.Code, grants.called
 }
 
@@ -82,6 +89,32 @@ func TestVoiceConfirmationIsRecorded(t *testing.T) {
 		t.Fatalf("taken = %d", code)
 	}
 	if method, by := dose.confirmation(t); method != "VOICE" || by != dose.elder {
+		t.Errorf("confirmed by %s with %s", by, method)
+	}
+}
+
+func TestElderConfirmsWithPIN(t *testing.T) {
+	dose := newDose(t)
+	if code, _ := dose.confirmWithPIN(t, dose.elder, "ELDER", "1234"); code != http.StatusPreconditionFailed {
+		t.Errorf("without a PIN set: taken = %d, want 412", code)
+	}
+	if err := pin.NewService(dose.db).Set(context.Background(), dose.elder, "", "1234"); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := dose.confirmWithPIN(t, dose.elder, "ELDER", "4321"); code != http.StatusForbidden {
+		t.Errorf("wrong PIN: taken = %d, want 403", code)
+	}
+	otherElder := dbtest.AddUser(t, dose.db, "ELDER", "")
+	if code, _ := dose.confirmWithPIN(t, otherElder, "ELDER", "1234"); code != http.StatusForbidden {
+		t.Errorf("another elder: taken = %d, want 403", code)
+	}
+	if status, _, _ := dose.state(t); status != "PENDING" {
+		t.Fatalf("status = %s", status)
+	}
+	if code, grantUsed := dose.confirmWithPIN(t, dose.elder, "ELDER", "1234"); code != http.StatusNoContent || grantUsed {
+		t.Fatalf("taken = %d, grant used = %v", code, grantUsed)
+	}
+	if method, by := dose.confirmation(t); method != "PIN" || by != dose.elder {
 		t.Errorf("confirmed by %s with %s", by, method)
 	}
 }

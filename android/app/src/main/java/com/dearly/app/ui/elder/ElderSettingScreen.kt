@@ -19,7 +19,10 @@ fun ElderSettingScreen(
     voiceEnrollmentCount: Int = 0,
     voiceMessage: String? = null,
     onGenerateLinkCode: () -> Unit = {},
-    onEnrollVoice: (File) -> Unit = {}
+    onEnrollVoice: (File) -> Unit = {},
+    pinSet: Boolean? = null,
+    onSetPin: (String?, String, () -> Unit) -> Unit = { _, _, _ -> },
+    onClearError: () -> Unit = {}
 ) {
     CaregiverSettingsScreen(
         displayName = displayName,
@@ -37,6 +40,9 @@ fun ElderSettingScreen(
         voiceEnrollmentCount = voiceEnrollmentCount,
         voiceMessage = voiceMessage,
         onGenerateLinkCode = onGenerateLinkCode,
-        onEnrollVoice = onEnrollVoice
+        onEnrollVoice = onEnrollVoice,
+        pinSet = pinSet,
+        onSetPin = onSetPin,
+        onClearError = onClearError
     )
 }

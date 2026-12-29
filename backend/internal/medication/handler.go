@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/dearly/backend/internal/auth"
+	"github.com/dearly/backend/internal/pin"
 	"github.com/gin-gonic/gin"
 )
 
@@ -19,14 +20,21 @@ type Handler struct {
 	service  *Service
 	resolver elderResolver
 	grants   verificationGrantConsumer
+	pins     pinVerifier
 }
 
 type verificationGrantConsumer interface {
 	ConsumeVerificationGrant(ctx context.Context, userID, intent, grant string) error
 }
 
-func NewHandler(service *Service, resolver elderResolver, grants verificationGrantConsumer) *Handler {
-	return &Handler{service: service, resolver: resolver, grants: grants}
+type pinVerifier interface {
+	Verify(ctx context.Context, userID, pin string) error
+}
+
+func NewHandler(
+	service *Service, resolver elderResolver, grants verificationGrantConsumer, pins pinVerifier,
+) *Handler {
+	return &Handler{service: service, resolver: resolver, grants: grants, pins: pins}
 }
 
 func (h *Handler) RegisterRoutes(rg *gin.RouterGroup) {
@@ -106,56 +114,74 @@ func (h *Handler) Delete(c *gin.Context) {
 type doseRequest struct {
 	ElderID       string `json:"elder_id"`
 	ScheduledTime string `json:"scheduled_time" binding:"required"`
+	PIN           string `json:"pin"`
 }
 
-// MarkTaken needs the voice of the elder, or a linked caregiver, who is known
+// MarkTaken accepts the elder's voice or PIN, or a linked caregiver, who is known
 // from their own account. A caregiver can so help when voice does not work.
 func (h *Handler) MarkTaken(c *gin.Context) {
-	h.changeDose(c, func(ctx context.Context, medicationID, elderID, scheduledTime string) error {
-		by := Confirmation{UserID: auth.UserID(c), Method: ConfirmedByVoice}
-		if auth.Role(c) == "CAREGIVER" {
-			by.Method = ConfirmedByCaregiver
+	request, elderID, ok := h.readDose(c)
+	if !ok {
+		return
+	}
+	by := Confirmation{UserID: auth.UserID(c), Method: ConfirmedByCaregiver}
+	if auth.Role(c) != "CAREGIVER" {
+		if by.Method, ok = h.verifyElder(c, elderID, request.PIN); !ok {
+			return
 		}
-		return h.service.MarkTaken(ctx, medicationID, elderID, scheduledTime, by)
-	}, auth.Role(c) != "CAREGIVER")
+	}
+	finishDose(c, h.service.MarkTaken(c.Request.Context(), c.Param("id"), elderID, request.ScheduledTime, by))
 }
 
 func (h *Handler) Snooze(c *gin.Context) {
-	h.changeDose(c, h.service.Snooze, false)
+	request, elderID, ok := h.readDose(c)
+	if !ok {
+		return
+	}
+	finishDose(c, h.service.Snooze(c.Request.Context(), c.Param("id"), elderID, request.ScheduledTime))
 }
 
-func (h *Handler) changeDose(
-	c *gin.Context,
-	change func(c context.Context, medicationID, elderID, scheduledTime string) error,
-	requiresVerification bool,
-) {
-	var request doseRequest
+// verifyElder returns how the elder was verified, or answers the request.
+func (h *Handler) verifyElder(c *gin.Context, elderID, enteredPIN string) (method string, ok bool) {
+	if auth.Role(c) != "ELDER" || elderID != auth.UserID(c) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "elder_verification_required"})
+		return "", false
+	}
+	if enteredPIN != "" {
+		if err := h.pins.Verify(c.Request.Context(), elderID, enteredPIN); err != nil {
+			pin.WriteError(c, err)
+			return "", false
+		}
+		return ConfirmedByPIN, true
+	}
+	if h.grants == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "voice_verification_unavailable"})
+		return "", false
+	}
+	if err := h.grants.ConsumeVerificationGrant(
+		c.Request.Context(), elderID, markTakenIntent, c.GetHeader("X-Voice-Grant"),
+	); err != nil {
+		c.JSON(http.StatusForbidden, gin.H{"error": "voice_verification_required"})
+		return "", false
+	}
+	return ConfirmedByVoice, true
+}
+
+func (h *Handler) readDose(c *gin.Context) (request doseRequest, elderID string, ok bool) {
 	if err := c.ShouldBindJSON(&request); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_request"})
-		return
+		return request, "", false
 	}
 	elderID, err := h.resolver.Resolve(c, request.ElderID)
 	if err != nil {
 		c.JSON(http.StatusForbidden, gin.H{"error": "elder_access_denied"})
-		return
+		return request, "", false
 	}
-	if requiresVerification {
-		if auth.Role(c) != "ELDER" || elderID != auth.UserID(c) {
-			c.JSON(http.StatusForbidden, gin.H{"error": "elder_voice_verification_required"})
-			return
-		}
-		if h.grants == nil {
-			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "voice_verification_unavailable"})
-			return
-		}
-		if err := h.grants.ConsumeVerificationGrant(
-			c.Request.Context(), auth.UserID(c), markTakenIntent, c.GetHeader("X-Voice-Grant"),
-		); err != nil {
-			c.JSON(http.StatusForbidden, gin.H{"error": "voice_verification_required"})
-			return
-		}
-	}
-	if err := change(c.Request.Context(), c.Param("id"), elderID, request.ScheduledTime); err != nil {
+	return request, elderID, true
+}
+
+func finishDose(c *gin.Context, err error) {
+	if err != nil {
 		writeError(c, "dose_update_failed", err)
 		return
 	}

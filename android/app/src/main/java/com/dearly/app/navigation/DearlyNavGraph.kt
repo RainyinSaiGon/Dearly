@@ -435,7 +435,9 @@ fun DearlyNavGraph(
                 linkedElders = linkedElders,
                 onGenerateLinkCode = viewModel::generateElderLinkCode,
                 onLinkElder = viewModel::linkElder,
-                onUnlinkElder = viewModel::unlinkElder
+                onUnlinkElder = viewModel::unlinkElder,
+                onRemoveElderPin = viewModel::removeElderPin,
+                onClearError = viewModel::clearError
             )
         }
         composable(Screen.ElderCalls.route) {
@@ -455,17 +457,24 @@ fun DearlyNavGraph(
             )
         }
         composable(Screen.ElderMedications.route) {
-            LaunchedEffect(Unit) { viewModel.refreshMedications() }
+            LaunchedEffect(Unit) {
+                viewModel.refreshMedications()
+                viewModel.refreshPinStatus()
+            }
             ElderMedicationScreen(
                 logs = medicationLogs,
                 busy = uiState.busy,
                 error = uiState.error,
                 onVerifyTaken = viewModel::verifyAndMarkTaken,
+                pinSet = uiState.pinSet == true,
+                onPinTaken = viewModel::markTakenWithPin,
+                onClearError = viewModel::clearError,
                 onOpenCalls = { navController.navigate(Screen.ElderCalls.route) },
                 onOpenSettings = { navController.navigate(Screen.ElderSettings.route) }
             )
         }
         composable(Screen.ElderSettings.route) {
+            LaunchedEffect(Unit) { viewModel.refreshPinStatus() }
             ElderSettingScreen(
                 displayName = firebaseAuth.currentUser?.displayName ?: "Dearly user",
                 phoneNumber = firebaseAuth.currentUser?.phoneNumber.orEmpty(),
@@ -492,7 +501,10 @@ fun DearlyNavGraph(
                 voiceEnrollmentCount = uiState.voiceEnrollmentCount,
                 voiceMessage = uiState.voiceMessage,
                 onGenerateLinkCode = viewModel::generateElderLinkCode,
-                onEnrollVoice = viewModel::enrollVoice
+                onEnrollVoice = viewModel::enrollVoice,
+                pinSet = uiState.pinSet,
+                onSetPin = viewModel::setPin,
+                onClearError = viewModel::clearError
             )
         }
     }

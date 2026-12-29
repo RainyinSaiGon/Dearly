@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material.icons.outlined.Pin
 import androidx.compose.material.icons.outlined.Support
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -47,6 +48,8 @@ import com.dearly.app.data.remote.UserDto
 import com.dearly.app.service.DearlyNotifications
 import com.dearly.app.ui.elder.ElderFooter
 import com.dearly.app.ui.elder.ElderTab
+import com.dearly.app.ui.components.PinDialog
+import com.dearly.app.ui.components.PinResetDialog
 import com.dearly.app.ui.components.VoiceCaptureButton
 import com.dearly.app.ui.components.notificationsEnabled
 import java.io.File
@@ -76,7 +79,11 @@ fun CaregiverSettingsScreen(
     onGenerateLinkCode: () -> Unit = {},
     onLinkElder: (String) -> Unit = {},
     onUnlinkElder: (String) -> Unit = {},
-    onEnrollVoice: (File) -> Unit = {}
+    onEnrollVoice: (File) -> Unit = {},
+    pinSet: Boolean? = null,
+    onSetPin: (String?, String, () -> Unit) -> Unit = { _, _, _ -> },
+    onRemoveElderPin: (String, () -> Unit) -> Unit = { _, _ -> },
+    onClearError: () -> Unit = {}
 ) {
     var editProfile by remember { mutableStateOf(false) }
     var savedRole by remember { mutableStateOf("Bác") }
@@ -116,7 +123,11 @@ fun CaregiverSettingsScreen(
                 onGenerateLinkCode = onGenerateLinkCode,
                 onLinkElder = onLinkElder,
                 onUnlinkElder = onUnlinkElder,
-                onEnrollVoice = onEnrollVoice
+                onEnrollVoice = onEnrollVoice,
+                pinSet = pinSet,
+                onSetPin = onSetPin,
+                onRemoveElderPin = onRemoveElderPin,
+                onClearError = onClearError
             )
         }
         if (!editProfile) {
@@ -157,7 +168,11 @@ private fun SettingsContent(
     onGenerateLinkCode: () -> Unit,
     onLinkElder: (String) -> Unit,
     onUnlinkElder: (String) -> Unit,
-    onEnrollVoice: (File) -> Unit
+    onEnrollVoice: (File) -> Unit,
+    pinSet: Boolean?,
+    onSetPin: (String?, String, () -> Unit) -> Unit,
+    onRemoveElderPin: (String, () -> Unit) -> Unit,
+    onClearError: () -> Unit
 ) {
     val context = LocalContext.current
     val notificationChannel = if (elderMode) DearlyNotifications.REMINDERS else DearlyNotifications.FAMILY
@@ -167,6 +182,8 @@ private fun SettingsContent(
     var showLogoutConfirmation by remember { mutableStateOf(false) }
     var showFamilyLink by remember { mutableStateOf(false) }
     var showVoiceEnrollment by remember { mutableStateOf(false) }
+    var showPin by remember { mutableStateOf(false) }
+    var elderToResetPin by remember { mutableStateOf<UserDto?>(null) }
     var elderToUnlink by remember { mutableStateOf<UserDto?>(null) }
     // Keep every account action reachable on smaller screens while the bottom navigation stays fixed.
     Column(
@@ -199,6 +216,18 @@ private fun SettingsContent(
                         "Bảo mật giọng nói",
                         "$voiceEnrollmentCount/5 câu đã lưu"
                     ) { showVoiceEnrollment = true }
+                    SettingRow(
+                        Icons.Outlined.Pin,
+                        "Mã PIN xác nhận thuốc",
+                        when (pinSet) {
+                            true -> "Đã đặt"
+                            false -> "Chưa đặt"
+                            null -> null
+                        }
+                    ) {
+                        onClearError()
+                        showPin = true
+                    }
                 }
                 SettingRow(
                     Icons.Outlined.Notifications,
@@ -212,7 +241,11 @@ private fun SettingsContent(
         if (!elderMode) {
             LinkedEldersSection(
                 elders = linkedElders,
-                onRequestUnlink = { elderToUnlink = it }
+                onRequestUnlink = { elderToUnlink = it },
+                onRequestPinReset = {
+                    onClearError()
+                    elderToResetPin = it
+                }
             )
         }
         Spacer(Modifier.height(24.dp))
@@ -267,6 +300,24 @@ private fun SettingsContent(
             onDismiss = { showVoiceEnrollment = false }
         )
     }
+    if (showPin) {
+        PinDialog(
+            pinSet = pinSet == true,
+            busy = linkBusy,
+            error = linkError,
+            onSave = onSetPin,
+            onDismiss = { showPin = false }
+        )
+    }
+    elderToResetPin?.let { elder ->
+        PinResetDialog(
+            elderName = elder.name,
+            busy = linkBusy,
+            error = linkError,
+            onConfirm = { onDone -> onRemoveElderPin(elder.id, onDone) },
+            onDismiss = { elderToResetPin = null }
+        )
+    }
     elderToUnlink?.let { elder ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { elderToUnlink = null },
@@ -294,7 +345,8 @@ private fun SettingsContent(
 @Composable
 private fun LinkedEldersSection(
     elders: List<UserDto>,
-    onRequestUnlink: (UserDto) -> Unit
+    onRequestUnlink: (UserDto) -> Unit,
+    onRequestPinReset: (UserDto) -> Unit
 ) {
     Text(
         "NGƯỜI THÂN ĐÃ KẾT NỐI",
@@ -323,8 +375,13 @@ private fun LinkedEldersSection(
                                 Text(it, color = Color(0xFF788387), fontSize = 13.sp)
                             }
                         }
-                        androidx.compose.material3.TextButton(onClick = { onRequestUnlink(elder) }) {
-                            Text("Ngắt kết nối", color = Color(0xFFD22C2C), fontSize = 12.sp)
+                        Column(horizontalAlignment = Alignment.End) {
+                            androidx.compose.material3.TextButton(onClick = { onRequestPinReset(elder) }) {
+                                Text("Xóa mã PIN", color = SettingsBlue, fontSize = 12.sp)
+                            }
+                            androidx.compose.material3.TextButton(onClick = { onRequestUnlink(elder) }) {
+                                Text("Ngắt kết nối", color = Color(0xFFD22C2C), fontSize = 12.sp)
+                            }
                         }
                     }
                 }

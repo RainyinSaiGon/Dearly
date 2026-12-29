@@ -35,6 +35,15 @@ interface DearlyApi {
     @DELETE("users/me/elders/{elderId}")
     suspend fun unlinkElder(@Path("elderId") elderId: String)
 
+    @GET("users/me/pin")
+    suspend fun pinStatus(): PinStatusDto
+
+    @PUT("users/me/pin")
+    suspend fun setPin(@Body request: PinRequest)
+
+    @DELETE("users/me/elders/{elderId}/pin")
+    suspend fun removeElderPin(@Path("elderId") elderId: String)
+
     @GET("contacts")
     suspend fun contacts(@Query("elder_id") elderId: String? = null): List<ContactDto>
 

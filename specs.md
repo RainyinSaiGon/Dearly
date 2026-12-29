@@ -262,7 +262,7 @@ The caregiver configures the elder's environment through a dedicated setup flow:
 - Edit profile (name, phone, avatar)
 - Account settings
 - Notification preferences
-- Security (re-enroll voice, change password)
+- Security (re-enroll voice, set or change the dose confirmation PIN)
 - Language (Vietnamese / English)
 - Support / Help
 - Sign out
@@ -402,7 +402,7 @@ time_slots (JSON array of HH:mm strings), created_at
 ```
 id, medication_id (FK), scheduled_time, taken_at,
 status (TAKEN/PENDING/SNOOZED/MISSED), snoozed_until,
-confirmed_by (FK User), confirmation_method (VOICE/CAREGIVER)
+confirmed_by (FK User), confirmation_method (VOICE/PIN/CAREGIVER)
 ```
 
 ### CallLog

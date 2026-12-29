@@ -30,6 +30,7 @@ const (
 const (
 	ConfirmedByVoice     = "VOICE"
 	ConfirmedByCaregiver = "CAREGIVER"
+	ConfirmedByPIN       = "PIN"
 )
 
 // Confirmation says who confirmed a dose, and how.

@@ -86,7 +86,15 @@ data class MedicationRequest(
 
 data class DoseRequest(
     @SerializedName("elder_id") val elderId: String?,
-    @SerializedName("scheduled_time") val scheduledTime: String
+    @SerializedName("scheduled_time") val scheduledTime: String,
+    val pin: String? = null
+)
+
+data class PinStatusDto(@SerializedName("is_set") val isSet: Boolean)
+
+data class PinRequest(
+    val pin: String,
+    @SerializedName("current_pin") val currentPin: String?
 )
 
 data class FcmTokenRequest(@SerializedName("fcm_token") val fcmToken: String)
