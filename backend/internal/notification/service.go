@@ -113,17 +113,18 @@ func androidConfig(channel string) *messaging.AndroidConfig {
 	}
 }
 
-// SendToCaregivers alerts every linked caregiver once per event. It returns an
+// SendToCaregivers alerts every linked caregiver once per event, except the one
+// who caused it, if any. It returns an
 // error if any alert should be tried again; those already sent are skipped then.
-func (s *Service) SendToCaregivers(ctx context.Context, eventID, elderID, message string) error {
+func (s *Service) SendToCaregivers(ctx context.Context, eventID, elderID, exceptID, message string) error {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT u.id::text, u.fcm_token FROM users u
 		JOIN caregiver_elder_links l ON l.caregiver_id=u.id
-		WHERE l.elder_id=$1 AND u.fcm_token IS NOT NULL
+		WHERE l.elder_id=$1 AND u.fcm_token IS NOT NULL AND u.id::text <> $4
 		  AND NOT EXISTS (
 		    SELECT 1 FROM processed_events
 		    WHERE consumer_name=$2 || u.id::text AND event_id=$3)
-		ORDER BY u.id`, elderID, caregiverAlert, eventID)
+		ORDER BY u.id`, elderID, caregiverAlert, eventID, exceptID)
 	if err != nil {
 		return err
 	}
@@ -255,7 +256,7 @@ func (s *Service) DispatchMissedDoseAlerts(ctx context.Context) error {
 		message := fmt.Sprintf("%s chưa xác nhận uống %s lúc %s",
 			item.elderName, item.medName, item.scheduled.In(s.location).Format("15:04"))
 		// The dose is the event, so a caregiver who was alerted is not alerted again.
-		err := s.SendToCaregivers(ctx, item.logID, item.elderID, message)
+		err := s.SendToCaregivers(ctx, item.logID, item.elderID, "", message)
 		if err == nil {
 			_, err = s.db.ExecContext(ctx, `UPDATE medication_logs SET missed_alert_sent_at=NOW() WHERE id=$1`, item.logID)
 		}
@@ -294,6 +295,13 @@ func wait(ctx context.Context, delay time.Duration) error {
 	}
 }
 
+func takenMessage(medName, method, confirmedByName string) string {
+	if method == "CAREGIVER" {
+		return fmt.Sprintf("%s đã xác nhận liều %s", confirmedByName, medName)
+	}
+	return fmt.Sprintf("Đã uống %s", medName)
+}
+
 func (s *Service) HandleEvent(ctx context.Context, event events.Event) error {
 	var exists bool
 	if err := s.db.QueryRowContext(ctx, `
@@ -306,13 +314,17 @@ func (s *Service) HandleEvent(ctx context.Context, event events.Event) error {
 	}
 	if event.Type == "medication.taken" {
 		var payload struct {
-			ElderID        string `json:"elder_id"`
-			MedicationName string `json:"medication_name"`
+			ElderID            string `json:"elder_id"`
+			MedicationName     string `json:"medication_name"`
+			ConfirmedBy        string `json:"confirmed_by"`
+			ConfirmedByName    string `json:"confirmed_by_name"`
+			ConfirmationMethod string `json:"confirmation_method"`
 		}
 		if err := json.Unmarshal(event.Data, &payload); err != nil {
 			// Reading it again would not help.
 			log.Printf("decode event %s: %v", event.ID, err)
-		} else if err := s.SendToCaregivers(ctx, event.ID, payload.ElderID, fmt.Sprintf("Đã uống %s", payload.MedicationName)); err != nil {
+		} else if err := s.SendToCaregivers(ctx, event.ID, payload.ElderID, payload.ConfirmedBy,
+			takenMessage(payload.MedicationName, payload.ConfirmationMethod, payload.ConfirmedByName)); err != nil {
 			return err
 		}
 	}

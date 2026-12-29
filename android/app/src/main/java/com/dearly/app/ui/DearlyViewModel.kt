@@ -322,12 +322,7 @@ class DearlyViewModel @Inject constructor(
             }
             voiceRepository.verify(audio, "MARK_TAKEN")
         } catch (error: HttpException) {
-            val message = when (error.code()) {
-                409 -> "Bản ghi này đã được dùng để xác minh. Bác hãy nói lại ‘Đúng rồi’ nhé."
-                429 -> "Dearly tạm dừng xác minh để bảo vệ tài khoản. Bác hãy thử lại sau 15 phút nhé."
-                422 -> "Dearly chưa nghe rõ. Bác hãy nói ‘Đúng rồi’ gần micro hơn nhé."
-                else -> throw error
-            }
+            val message = verificationProblem(error.code()) ?: throw error
             _uiState.value = _uiState.value.copy(
                 voiceMessage = message,
                 voiceRequiresVerification = true,
@@ -339,7 +334,7 @@ class DearlyViewModel @Inject constructor(
         }
         if (!verification.passed || verification.verificationGrant.isNullOrBlank()) {
             _uiState.value = _uiState.value.copy(
-                voiceMessage = "Dearly chưa xác minh được giọng nói. Bác hãy nói ‘Đúng rồi’ thêm một lần nhé.",
+                voiceMessage = VOICE_NOT_VERIFIED,
                 voiceRequiresVerification = true,
                 error = null
             )
@@ -415,10 +410,12 @@ class DearlyViewModel @Inject constructor(
                 return@launch
             }
             voiceRepository.verify(audio, "MARK_TAKEN")
+        } catch (error: HttpException) {
+            error(verificationProblem(error.code()) ?: throw error)
         } finally {
             audio.delete()
         }
-        check(verification.passed) { "Chưa xác minh được giọng nói. Bác vui lòng thử lại." }
+        check(verification.passed) { VOICE_NOT_VERIFIED }
         val grant = checkNotNull(verification.verificationGrant?.takeIf { it.isNotBlank() }) {
             "Chưa thể xác nhận liều thuốc. Bác vui lòng thử lại."
         }
@@ -428,6 +425,10 @@ class DearlyViewModel @Inject constructor(
             voiceRequiresVerification = false
         )
         onSuccess()
+    }
+
+    fun markTakenAsCaregiver(log: MedicationLog) = launch {
+        medicationRepository.markTaken(selectedElderId.value, log, verificationGrant = null)
     }
 
     fun enrollVoice(audio: File) = launch {

@@ -401,7 +401,8 @@ time_slots (JSON array of HH:mm strings), created_at
 ### MedicationLog
 ```
 id, medication_id (FK), scheduled_time, taken_at,
-status (TAKEN/PENDING/SNOOZED/MISSED), snoozed_until
+status (TAKEN/PENDING/SNOOZED/MISSED), snoozed_until,
+confirmed_by (FK User), confirmation_method (VOICE/CAREGIVER)
 ```
 
 ### CallLog

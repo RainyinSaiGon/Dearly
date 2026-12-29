@@ -4,6 +4,7 @@ import com.dearly.app.domain.model.DoseStatus
 import com.dearly.app.domain.model.MedicationLog
 import org.junit.Assert.*
 import org.junit.Test
+import java.time.Instant
 
 class MedicationPresentationTest {
     @Test fun vietnamScheduleTime() {
@@ -44,5 +45,19 @@ class MedicationPresentationTest {
         assertNull(unconfirmedDoses(listOf(first, second), "Thuốc A").singleOrNull())
         assertEquals(second, unconfirmedDoses(listOf(first.copy(status = DoseStatus.TAKEN), second), "thuốc A").single())
         assertTrue(unconfirmedDoses(listOf(first), "").isEmpty())
+    }
+
+    @Test
+    fun `caregivers can confirm only doses that are due`() {
+        val log = MedicationLog("id", "m", "Amlodipine", "2026-12-29T08:00:00+07:00")
+        assertEquals(false, log.isDue(Instant.parse("2026-12-29T00:59:59Z")))
+        assertEquals(true, log.isDue(Instant.parse("2026-12-29T01:00:00Z")))
+        assertEquals(false, log.copy(scheduledTime = "?").isDue(Instant.now()))
+    }
+
+    @Test
+    fun `a locked out elder is told to ask the family`() {
+        assertEquals(true, verificationProblem(429)?.contains("người thân"))
+        assertEquals(null, verificationProblem(500))
     }
 }

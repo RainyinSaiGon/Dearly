@@ -62,7 +62,7 @@ interface DearlyApi {
     @POST("medications/{id}/taken")
     suspend fun markTaken(
         @Path("id") medicationId: String,
-        @Header("X-Voice-Grant") verificationGrant: String,
+        @Header("X-Voice-Grant") verificationGrant: String?,
         @Body request: DoseRequest
     )
 

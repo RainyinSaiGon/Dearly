@@ -30,7 +30,7 @@ import javax.inject.Singleton
 
 /** The family changed the schedule, so the dose to confirm no longer exists. */
 class DoseNotFoundException :
-    Exception("Lịch thuốc vừa thay đổi nên chưa lưu được. Bác xem lại Lịch thuốc rồi xác nhận lại nhé.")
+    Exception("Lịch thuốc vừa thay đổi nên chưa lưu được. Hãy xem lại lịch thuốc rồi xác nhận lại nhé.")
 
 @Singleton
 class MedicationRepository @Inject constructor(
@@ -128,7 +128,8 @@ class MedicationRepository @Inject constructor(
         refresh(elderId)
     }
 
-    suspend fun markTaken(elderId: String?, log: MedicationLog, verificationGrant: String) {
+    /** Elders need a [verificationGrant] from their voice; linked caregivers do not. */
+    suspend fun markTaken(elderId: String?, log: MedicationLog, verificationGrant: String?) {
         try {
             api.markTaken(log.medicationId, verificationGrant, DoseRequest(elderId, log.scheduledTime))
         } catch (error: HttpException) {

@@ -235,3 +235,20 @@ func TestSnoozedReminderNamesTheOriginalDose(t *testing.T) {
 		t.Errorf("scheduled_time = %s, want %s", got, want)
 	}
 }
+
+func TestConfirmingCaregiverIsNotAlerted(t *testing.T) {
+	service, db, fcm := newTestService(t, nil)
+	elder, caregivers := addFamily(t, db, "confirmer", "other")
+	event := takenEvent(elder)
+	event.Data = json.RawMessage(`{"elder_id":"` + elder + `","medication_name":"Amlodipine",` +
+		`"confirmed_by":"` + caregivers[0] + `","confirmed_by_name":"Lan","confirmation_method":"CAREGIVER"}`)
+	if err := service.HandleEvent(context.Background(), event); err != nil {
+		t.Fatal(err)
+	}
+	if fcm.delivered["confirmer"] != 0 || fcm.delivered["other"] != 1 {
+		t.Errorf("alerts = %v", fcm.delivered)
+	}
+	if got := takenMessage("Amlodipine", "CAREGIVER", "Lan"); got != "Lan đã xác nhận liều Amlodipine" {
+		t.Errorf("message = %q", got)
+	}
+}

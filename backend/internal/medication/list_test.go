@@ -39,7 +39,8 @@ func TestListReturnsEachMedicationWithItsOwnDoses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := service.MarkTaken(ctx, before[0].ID, elder, before[0].TodayLogs[0].ScheduledTime); err != nil {
+	if err := service.MarkTaken(ctx, before[0].ID, elder, before[0].TodayLogs[0].ScheduledTime,
+		Confirmation{UserID: elder, Method: ConfirmedByVoice}); err != nil {
 		t.Fatal(err)
 	}
 
