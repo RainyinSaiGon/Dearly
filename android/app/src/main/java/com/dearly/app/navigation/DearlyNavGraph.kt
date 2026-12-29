@@ -11,15 +11,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.navigation.NavType
 import androidx.navigation.NavHostController
-import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -79,9 +78,12 @@ fun DearlyNavGraph(
     }
     var authenticationBusy by remember { mutableStateOf(false) }
     var authenticationError by remember { mutableStateOf<String?>(null) }
-    var pendingDisplayName by remember { mutableStateOf("") }
-    var pendingE164PhoneNumber by remember { mutableStateOf<String?>(null) }
-    var forceResendingToken by remember { mutableStateOf<PhoneAuthProvider.ForceResendingToken?>(null) }
+    // Saved, because Android may close the app while the user reads the SMS.
+    var pendingDisplayName by rememberSaveable { mutableStateOf("") }
+    var pendingE164PhoneNumber by rememberSaveable { mutableStateOf<String?>(null) }
+    var forceResendingToken by rememberSaveable { mutableStateOf<PhoneAuthProvider.ForceResendingToken?>(null) }
+    // Belongs to the latest SMS: every resend replaces it.
+    var verificationId by rememberSaveable { mutableStateOf<String?>(null) }
     val navigateToHome: (UserRole) -> Unit = { role ->
         val destination = if (role == UserRole.CAREGIVER) {
             Screen.CaregiverActivity.route
@@ -176,20 +178,16 @@ fun DearlyNavGraph(
             }
 
             override fun onCodeSent(
-                verificationId: String,
+                newVerificationId: String,
                 token: PhoneAuthProvider.ForceResendingToken
             ) {
                 authenticationBusy = false
+                verificationId = newVerificationId
                 pendingE164PhoneNumber = e164PhoneNumber
                 forceResendingToken = token
                 if (navigateToOtp) {
-                    navController.navigate(Screen.OtpVerification.createRoute(verificationId))
+                    navController.navigate(Screen.OtpVerification.route)
                 }
-            }
-
-            override fun onCodeAutoRetrievalTimeOut(verificationId: String) {
-                authenticationBusy = false
-                authenticationError = "Chưa nhận được mã OTP. Hãy kiểm tra tin nhắn rồi thử gửi lại mã."
             }
         }
         val options = PhoneAuthOptions.newBuilder(firebaseAuth)
@@ -219,6 +217,17 @@ fun DearlyNavGraph(
             authenticationError = "Không thể gửi lại mã. Hãy quay lại và thử lại."
         } else {
             requestPhoneVerification(e164PhoneNumber, resendToken, false)
+        }
+    }
+    LaunchedEffect(uiState.sessionExpired) {
+        if (uiState.sessionExpired) {
+            authenticationBusy = false
+            authenticationError = "Phiên đăng nhập đã hết hạn. Bác hãy đăng nhập lại nhé."
+            navController.navigate(Screen.PublicAssistant.route) {
+                popUpTo(navController.graph.id) { inclusive = true }
+            }
+            navController.navigate(Screen.PhoneAuth.route)
+            viewModel.sessionExpiredShown()
         }
     }
     val resolvedStartDestination = if (startDestination == Screen.Onboarding.route) {
@@ -284,20 +293,18 @@ fun DearlyNavGraph(
             )
         }
 
-        composable(
-            Screen.OtpVerification.route,
-            arguments = listOf(navArgument("verificationId") { type = NavType.StringType })
-        ) { backStackEntry ->
-            val verificationId = backStackEntry.arguments?.getString("verificationId").orEmpty()
+        composable(Screen.OtpVerification.route) {
             OtpVerificationScreen(
                 busy = authenticationBusy,
                 error = authenticationError,
                 onResend = resendPhoneVerification,
                 onContinue = { code ->
-                    if (verificationId.isBlank()) {
+                    val latestId = verificationId
+                    authenticationError = null
+                    if (latestId.isNullOrBlank()) {
                         authenticationError = "Phiên xác thực đã hết hạn."
                     } else {
-                        signInWithCredential(PhoneAuthProvider.getCredential(verificationId, code))
+                        signInWithCredential(PhoneAuthProvider.getCredential(latestId, code))
                     }
                 }
             )

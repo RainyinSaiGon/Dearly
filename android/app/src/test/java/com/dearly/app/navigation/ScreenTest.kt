@@ -28,6 +28,5 @@ class ScreenTest {
         assertEquals("onboarding", Screen.Onboarding.route)
         assertEquals("caregiver_activity", Screen.CaregiverActivity.route)
         assertEquals("elder_calls", Screen.ElderCalls.route)
-        assertEquals("otp_verification/id%2Fwith%20spaces", Screen.OtpVerification.createRoute("id/with spaces"))
     }
 }

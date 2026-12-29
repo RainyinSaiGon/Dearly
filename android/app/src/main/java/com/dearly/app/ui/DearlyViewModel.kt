@@ -39,6 +39,7 @@ data class AppUiState(
     val linkCodeExpiresAt: String? = null,
     val linkMessage: String? = null,
     val sessionRole: UserRole? = null,
+    val sessionExpired: Boolean = false,
     val voiceTranscript: String? = null,
     val voiceMessage: String? = null,
     val voicePersonalization: VoicePersonalizationDto? = null,
@@ -79,6 +80,14 @@ class DearlyViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {
+        viewModelScope.launch {
+            authRepository.sessionExpired.collect {
+                authRepository.forgetExpiredSession()
+                selectedElderId.value = null
+                _linkedElders.value = emptyList()
+                _uiState.value = AppUiState(sessionExpired = true)
+            }
+        }
         if (authRepository.role() == UserRole.CAREGIVER.name) {
             launch {
                 val elders = authRepository.elders()
@@ -92,6 +101,10 @@ class DearlyViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun sessionExpiredShown() {
+        _uiState.value = _uiState.value.copy(sessionExpired = false)
     }
 
     fun createSession(role: UserRole, onSuccess: (UserRole) -> Unit) {

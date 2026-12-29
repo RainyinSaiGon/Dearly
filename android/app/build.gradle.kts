@@ -116,6 +116,19 @@ tasks.configureEach {
     }
 }
 
+// Robolectric would download Android itself while the tests run, without retries.
+// Gradle downloads it like any other dependency instead, and caches it.
+val robolectricAndroid by configurations.creating { isTransitive = false }
+val copyRobolectricAndroid by tasks.registering(Sync::class) {
+    from(robolectricAndroid)
+    into(layout.buildDirectory.dir("robolectric"))
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(copyRobolectricAndroid)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric").get().asFile.path)
+}
+
 dependencies {
     implementation("androidx.core:core-ktx:1.12.0")
     implementation("androidx.core:core-splashscreen:1.0.1")
@@ -163,6 +176,8 @@ dependencies {
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     // Runs the Room queries against a real SQLite in unit tests.
     testImplementation("org.robolectric:robolectric:4.14.1")
+    // Must match the Robolectric version and the sdk = [35] used by the tests.
+    robolectricAndroid("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.02.00"))

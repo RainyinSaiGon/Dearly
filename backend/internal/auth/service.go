@@ -145,14 +145,20 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (*Session, e
 		return nil, ErrInvalidToken
 	}
 	storedHash, err := s.redis.Get(ctx, refreshKey(claims.ID)).Result()
-	if err != nil {
+	if errors.Is(err, redis.Nil) {
 		return nil, ErrInvalidToken
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read refresh token: %w", err)
 	}
 	if storedHash != tokenHash(refreshToken) {
 		return nil, ErrInvalidToken
 	}
 
 	user, err := s.getUser(ctx, claims.UserID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrInvalidToken
+	}
 	if err != nil {
 		return nil, err
 	}

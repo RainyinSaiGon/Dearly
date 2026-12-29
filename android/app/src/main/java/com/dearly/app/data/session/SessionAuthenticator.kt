@@ -15,14 +15,19 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class SessionAuthenticator @Inject constructor(
+class SessionAuthenticator internal constructor(
     private val tokenStore: TokenStore,
-    private val gson: Gson
+    private val gson: Gson,
+    private val baseUrl: String
 ) : Authenticator {
+    @Inject
+    constructor(tokenStore: TokenStore, gson: Gson) : this(tokenStore, gson, BuildConfig.API_BASE_URL)
+
     private val refreshClient = OkHttpClient()
 
     override fun authenticate(route: Route?, response: Response): Request? {
-        if (responseCount(response) >= 2 || response.request.url.encodedPath.endsWith("/auth/refresh")) {
+        // Signing in and out does not use the access token, so a new one would not help.
+        if (responseCount(response) >= 2 || "/auth/" in response.request.url.encodedPath) {
             return null
         }
         return synchronized(this) {
@@ -37,12 +42,13 @@ class SessionAuthenticator @Inject constructor(
             val body = gson.toJson(RefreshRequest(refreshToken))
                 .toRequestBody("application/json".toMediaType())
             val request = Request.Builder()
-                .url(BuildConfig.API_BASE_URL + "auth/refresh")
+                .url(baseUrl + "auth/refresh")
                 .post(body)
                 .build()
             refreshClient.newCall(request).execute().use { refreshResponse ->
                 if (!refreshResponse.isSuccessful) {
-                    tokenStore.clear()
+                    // Other errors are temporary and must not sign the user out.
+                    if (refreshResponse.code == 401) tokenStore.expire()
                     return@synchronized null
                 }
                 val session = gson.fromJson(refreshResponse.body?.charStream(), SessionDto::class.java)
