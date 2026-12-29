@@ -15,7 +15,10 @@ import (
 	"github.com/lib/pq"
 )
 
-var ErrNotFound = errors.New("medication not found")
+var (
+	ErrNotFound     = errors.New("medication or dose not found")
+	ErrAlreadyTaken = errors.New("dose is already taken")
+)
 
 type DoseLog struct {
 	ID             string  `json:"id"`
@@ -182,26 +185,24 @@ func (s *Service) Delete(ctx context.Context, medicationID, elderID string) erro
 	return nil
 }
 
+// MarkTaken confirms a dose of the schedule. Confirming it again changes nothing.
 func (s *Service) MarkTaken(ctx context.Context, medicationID, elderID, scheduledTime string) error {
 	scheduled, err := time.Parse(time.RFC3339, scheduledTime)
 	if err != nil {
 		return errors.New("scheduled_time must be RFC3339")
 	}
 	var medName string
-	err = s.db.QueryRowContext(ctx, `SELECT name FROM medications WHERE id=$1 AND elder_id=$2`, medicationID, elderID).Scan(&medName)
+	err = s.db.QueryRowContext(ctx, `
+		UPDATE medication_logs ml SET status='TAKEN', taken_at=NOW(), snoozed_until=NULL
+		FROM medications m
+		WHERE ml.medication_id=m.id AND m.id=$1 AND m.elder_id=$2 AND ml.scheduled_time=$3
+		  AND ml.status<>'TAKEN'
+		RETURNING m.name`,
+		medicationID, elderID, scheduled,
+	).Scan(&medName)
 	if errors.Is(err, sql.ErrNoRows) {
-		return ErrNotFound
+		return s.requireDose(ctx, medicationID, elderID, scheduled)
 	}
-	if err != nil {
-		return err
-	}
-	_, err = s.db.ExecContext(ctx, `
-		INSERT INTO medication_logs(medication_id, scheduled_time, taken_at, status)
-		VALUES($1,$2,NOW(),'TAKEN')
-		ON CONFLICT(medication_id, scheduled_time) DO UPDATE
-		SET status='TAKEN', taken_at=NOW(), snoozed_until=NULL`,
-		medicationID, scheduled,
-	)
 	if err != nil {
 		return err
 	}
@@ -221,19 +222,43 @@ func (s *Service) Snooze(ctx context.Context, medicationID, elderID, scheduledTi
 		UPDATE medication_logs ml SET status='SNOOZED', snoozed_until=NOW()+INTERVAL '10 minutes',
 			notification_sent_at=NULL
 		FROM medications m
-		WHERE ml.medication_id=m.id AND m.id=$1 AND m.elder_id=$2 AND ml.scheduled_time=$3`,
+		WHERE ml.medication_id=m.id AND m.id=$1 AND m.elder_id=$2 AND ml.scheduled_time=$3
+		  AND ml.status<>'TAKEN'`,
 		medicationID, elderID, scheduled,
 	)
 	if err != nil {
 		return err
 	}
-	count, _ := result.RowsAffected()
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
 	if count == 0 {
-		return ErrNotFound
+		if err := s.requireDose(ctx, medicationID, elderID, scheduled); err != nil {
+			return err
+		}
+		return ErrAlreadyTaken
 	}
 	_ = s.events.Publish(ctx, "medication.snoozed", medicationID, map[string]any{
 		"medication_id": medicationID, "elder_id": elderID, "scheduled_time": scheduled,
 	})
+	return nil
+}
+
+// requireDose returns ErrNotFound unless the elder has this dose.
+func (s *Service) requireDose(ctx context.Context, medicationID, elderID string, scheduled time.Time) error {
+	var exists bool
+	if err := s.db.QueryRowContext(ctx, `
+		SELECT EXISTS(
+			SELECT 1 FROM medication_logs ml JOIN medications m ON m.id=ml.medication_id
+			WHERE m.id=$1 AND m.elder_id=$2 AND ml.scheduled_time=$3)`,
+		medicationID, elderID, scheduled,
+	).Scan(&exists); err != nil {
+		return err
+	}
+	if !exists {
+		return ErrNotFound
+	}
 	return nil
 }
 

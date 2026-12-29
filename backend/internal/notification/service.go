@@ -180,10 +180,11 @@ func (s *Service) markProcessed(ctx context.Context, consumer, eventID string) e
 	return err
 }
 
+// DispatchDueReminders also reminds of snoozed doses, naming their original time:
+// together with the medication, it identifies the dose to confirm.
 func (s *Service) DispatchDueReminders(ctx context.Context) error {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT ml.id::text, m.elder_id::text, m.id::text, m.name,
-		       COALESCE(ml.snoozed_until, ml.scheduled_time)
+		SELECT ml.id::text, m.elder_id::text, m.id::text, m.name, ml.scheduled_time
 		FROM medication_logs ml
 		JOIN medications m ON m.id=ml.medication_id
 		WHERE ml.status IN ('PENDING','SNOOZED')

@@ -21,12 +21,14 @@ import (
 type fakeFCM struct {
 	failures  map[string]string
 	delivered map[string]int
+	lastData  map[string]string
 }
 
 func (f *fakeFCM) RoundTrip(request *http.Request) (*http.Response, error) {
 	var body struct {
 		Message struct {
-			Token string `json:"token"`
+			Token string            `json:"token"`
+			Data  map[string]string `json:"data"`
 		} `json:"message"`
 	}
 	if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
@@ -36,6 +38,7 @@ func (f *fakeFCM) RoundTrip(request *http.Request) (*http.Response, error) {
 	switch code := f.failures[body.Message.Token]; code {
 	case "":
 		f.delivered[body.Message.Token]++
+		f.lastData = body.Message.Data
 	case "UNREGISTERED":
 		status, reply = http.StatusNotFound, fcmError("NOT_FOUND", code)
 	case "INVALID_ARGUMENT":
@@ -203,5 +206,32 @@ func TestRegisterTokenTakesItFromPreviousUser(t *testing.T) {
 	}
 	if got := dbtest.PushToken(t, db, current); got != "phone" {
 		t.Errorf("current user has %q", got)
+	}
+}
+
+func TestSnoozedReminderNamesTheOriginalDose(t *testing.T) {
+	service, db, fcm := newTestService(t, nil)
+	elder := dbtest.AddUser(t, db, "ELDER", "phone")
+	scheduled := time.Now().Add(-20 * time.Minute).UTC().Truncate(time.Second)
+	if _, err := db.Exec(`
+		WITH m AS (
+			INSERT INTO medications(elder_id,name,frequency_per_day,time_slots)
+			VALUES($1,'Amlodipine',1,'["08:00"]') RETURNING id)
+		INSERT INTO medication_logs(medication_id,scheduled_time,status,snoozed_until)
+		SELECT id,$2,'SNOOZED',$2::timestamptz+INTERVAL '10 minutes' FROM m`, elder, scheduled); err != nil {
+		t.Fatal(err)
+	}
+
+	for range 2 {
+		if err := service.DispatchDueReminders(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if fcm.delivered["phone"] != 1 {
+		t.Fatalf("reminders = %d, want 1", fcm.delivered["phone"])
+	}
+	if got, want := fcm.lastData["scheduled_time"], scheduled.Format(time.RFC3339); got != want {
+		t.Errorf("scheduled_time = %s, want %s", got, want)
 	}
 }
