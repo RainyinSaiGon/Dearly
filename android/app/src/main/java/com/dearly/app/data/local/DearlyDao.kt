@@ -23,13 +23,16 @@ interface MedicationDao {
     @Query("SELECT * FROM medications WHERE elderId = :elderId ORDER BY name")
     fun observeMedications(elderId: String): Flow<List<MedicationEntity>>
 
+    /** Doses from [start] until just before [end], in seconds since 1970. */
     @Query("""
         SELECT dose_logs.* FROM dose_logs
         INNER JOIN medications ON medications.id = dose_logs.medicationId
         WHERE medications.elderId = :elderId
+          AND CAST(strftime('%s', scheduledTime) AS INTEGER) >= :start
+          AND CAST(strftime('%s', scheduledTime) AS INTEGER) < :end
         ORDER BY scheduledTime
     """)
-    fun observeTodayLogs(elderId: String): Flow<List<DoseLogEntity>>
+    fun observeLogs(elderId: String, start: Long, end: Long): Flow<List<DoseLogEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertMedications(items: List<MedicationEntity>)

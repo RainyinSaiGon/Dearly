@@ -75,7 +75,7 @@ private class FakeMedicationDao : MedicationDao {
     val taken = mutableListOf<String>()
     override suspend fun markLogTaken(logId: String) { taken += logId }
     override fun observeMedications(elderId: String): Flow<List<MedicationEntity>> = error("unused")
-    override fun observeTodayLogs(elderId: String): Flow<List<DoseLogEntity>> = error("unused")
+    override fun observeLogs(elderId: String, start: Long, end: Long): Flow<List<DoseLogEntity>> = error("unused")
     override suspend fun upsertMedications(items: List<MedicationEntity>) = error("unused")
     override suspend fun upsertLogs(items: List<DoseLogEntity>) = error("unused")
     override suspend fun deleteLogsForElder(elderId: String) = error("unused")

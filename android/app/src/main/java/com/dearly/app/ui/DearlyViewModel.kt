@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dearly.app.data.repository.AuthRepository
 import com.dearly.app.data.repository.ContactRepository
+import com.dearly.app.data.repository.DoseNotFoundException
 import com.dearly.app.data.repository.MedicationRepository
 import com.dearly.app.data.repository.VoiceRepository
 import com.dearly.app.data.remote.VoicePersonalizationDto
@@ -14,14 +15,17 @@ import com.dearly.app.domain.model.MedicationLog
 import com.dearly.app.domain.model.NewContact
 import com.dearly.app.domain.model.NewMedication
 import com.dearly.app.domain.model.UserRole
+import com.dearly.app.domain.untilNextScheduleDay
 import java.io.File
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import retrofit2.HttpException
@@ -178,6 +182,18 @@ class DearlyViewModel @Inject constructor(
         launch { medicationRepository.refresh(elderId) }
     }
 
+    /**
+     * Keeps today's doses current until cancelled: now, and again after each midnight.
+     * Leaves the busy and error states alone, because it can run during a recording.
+     */
+    suspend fun keepDosesCurrent(elderId: String) {
+        while (true) {
+            medicationRepository.refreshQuietly(elderId)
+            // A minute late, in case the phone's clock is ahead of the server's.
+            delay(untilNextScheduleDay().toMillis() + 60_000)
+        }
+    }
+
     fun addContact(contact: NewContact, onSuccess: () -> Unit) = launch {
         requireElder()
         contactRepository.create(selectedElderId.value, contact)
@@ -245,7 +261,10 @@ class DearlyViewModel @Inject constructor(
 
     private suspend fun markTakenFromSpeech(query: com.dearly.app.data.remote.VoiceQueryDto) {
         val requestedName = query.entities["medication_name"]?.toString()?.trim().orEmpty()
-        val matches = unconfirmedDoses(medicationLogs.value, requestedName)
+        val elderId = checkNotNull(selectedElderId.value)
+        medicationRepository.refreshQuietly(elderId)
+        val todayLogs = medicationRepository.observeTodayLogs(elderId).first()
+        val matches = unconfirmedDoses(todayLogs, requestedName)
         val matchingLog = matches.singleOrNull()
         if (matchingLog == null) {
             val message = if (matches.size > 1) {
@@ -313,7 +332,18 @@ class DearlyViewModel @Inject constructor(
             )
             return@launch
         }
-        medicationRepository.markTaken(selectedElderId.value, log, verification.verificationGrant)
+        try {
+            medicationRepository.markTaken(selectedElderId.value, log, verification.verificationGrant)
+        } catch (error: DoseNotFoundException) {
+            val message = error.message.orEmpty()
+            _uiState.value = _uiState.value.copy(
+                voiceMessage = message,
+                voiceRequiresVerification = false,
+                pendingMedicationLog = null,
+                error = voiceRepository.speak(message)
+            )
+            return@launch
+        }
         val message = "Đã xác nhận ${log.medicationName} đã uống."
         _uiState.value = _uiState.value.copy(
             voiceMessage = message,

@@ -13,6 +13,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavType
 import androidx.navigation.NavHostController
@@ -67,6 +70,13 @@ fun DearlyNavGraph(
     val context = LocalContext.current
     val activity = context.findActivity()
     val firebaseAuth = remember { FirebaseAuth.getInstance() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Runs after signing in and each time the app is opened or brought back.
+    LaunchedEffect(uiState.elderId, lifecycle) {
+        uiState.elderId?.let { elderId ->
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.keepDosesCurrent(elderId) }
+        }
+    }
     var authenticationBusy by remember { mutableStateOf(false) }
     var authenticationError by remember { mutableStateOf<String?>(null) }
     var pendingDisplayName by remember { mutableStateOf("") }

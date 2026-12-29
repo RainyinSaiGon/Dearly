@@ -159,5 +159,8 @@ func writeError(c *gin.Context, code string, err error) {
 	if errors.Is(err, ErrNotFound) {
 		status = http.StatusNotFound
 	}
+	if errors.Is(err, ErrAlreadyTaken) {
+		status = http.StatusConflict
+	}
 	c.JSON(status, gin.H{"error": code, "message": err.Error()})
 }
