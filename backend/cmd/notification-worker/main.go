@@ -77,6 +77,12 @@ func reminderLoop(ctx context.Context, service *notification.Service, medication
 		if err := service.DispatchDueReminders(ctx); err != nil && ctx.Err() == nil {
 			log.Printf("dispatch reminders: %v", err)
 		}
+		if err := medicationService.MarkMissedDoses(ctx); err != nil && ctx.Err() == nil {
+			log.Printf("mark missed doses: %v", err)
+		}
+		if err := service.DispatchMissedDoseAlerts(ctx); err != nil && ctx.Err() == nil {
+			log.Printf("alert about missed doses: %v", err)
+		}
 		select {
 		case <-ctx.Done():
 			return

@@ -20,6 +20,13 @@ var (
 	ErrAlreadyTaken = errors.New("dose is already taken")
 )
 
+// missedAfter is how long the elder has to confirm a dose. A snoozed dose also
+// gets snoozeGrace after its reminder comes back.
+const (
+	missedAfter = 60 * time.Minute
+	snoozeGrace = 10 * time.Minute
+)
+
 type DoseLog struct {
 	ID             string  `json:"id"`
 	MedicationID   string  `json:"medication_id"`
@@ -155,10 +162,13 @@ func (s *Service) Update(ctx context.Context, medicationID, elderID string, inpu
 	}
 	medication.TimeSlots = input.TimeSlots
 	dayStart, _ := appclock.DayBounds(time.Now(), s.location)
+	// Doses whose time did not change stay, so that they can still become missed.
 	if _, err := tx.ExecContext(ctx, `
 		DELETE FROM medication_logs
 		WHERE medication_id=$1 AND scheduled_time >= $2
-		  AND status IN ('PENDING','SNOOZED')`, medicationID, dayStart); err != nil {
+		  AND status IN ('PENDING','SNOOZED')
+		  AND (scheduled_time AT TIME ZONE $3)::time <> ALL($4::time[])`,
+		medicationID, dayStart, s.location.String(), pq.Array(input.TimeSlots)); err != nil {
 		return nil, err
 	}
 	if err := s.createTodayLogs(ctx, tx, medication); err != nil {
@@ -305,6 +315,21 @@ func (s *Service) EnsureDoseLogs(ctx context.Context, elderID string, daysAhead 
 		ON CONFLICT(medication_id, scheduled_time) DO NOTHING`,
 		s.location.String(), now.Format("2006-01-02"), lastDay.Format("2006-01-02"), elderFilter,
 	)
+	return err
+}
+
+// MarkMissedDoses marks doses that were not confirmed in time. Doses created
+// after their own time are left alone: nobody could have confirmed them then,
+// for example when a medicine is added in the afternoon with a morning slot.
+func (s *Service) MarkMissedDoses(ctx context.Context) error {
+	now := time.Now()
+	_, err := s.db.ExecContext(ctx, `
+		UPDATE medication_logs SET status='MISSED', snoozed_until=NULL
+		WHERE status IN ('PENDING','SNOOZED')
+		  AND created_at <= scheduled_time
+		  AND scheduled_time <= $1
+		  AND (snoozed_until IS NULL OR snoozed_until <= $2)`,
+		now.Add(-missedAfter), now.Add(-snoozeGrace))
 	return err
 }
 

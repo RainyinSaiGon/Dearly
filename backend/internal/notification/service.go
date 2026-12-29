@@ -219,6 +219,53 @@ func (s *Service) DispatchDueReminders(ctx context.Context) error {
 	return rows.Err()
 }
 
+// DispatchMissedDoseAlerts tells caregivers about missed doses, once per dose.
+// A failed alert is tried again on the next call, for up to a day.
+func (s *Service) DispatchMissedDoseAlerts(ctx context.Context) error {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT ml.id::text, u.id::text, u.name, m.name, ml.scheduled_time
+		FROM medication_logs ml
+		JOIN medications m ON m.id=ml.medication_id
+		JOIN users u ON u.id=m.elder_id
+		WHERE ml.status='MISSED' AND ml.missed_alert_sent_at IS NULL
+		  AND ml.scheduled_time > NOW()-INTERVAL '24 hours'
+		ORDER BY ml.scheduled_time
+		LIMIT 100`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	type missedDose struct {
+		logID, elderID, elderName, medName string
+		scheduled                          time.Time
+	}
+	var doses []missedDose
+	for rows.Next() {
+		var item missedDose
+		if err := rows.Scan(&item.logID, &item.elderID, &item.elderName, &item.medName, &item.scheduled); err != nil {
+			return err
+		}
+		doses = append(doses, item)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	var failures []error
+	for _, item := range doses {
+		message := fmt.Sprintf("%s chưa xác nhận uống %s lúc %s",
+			item.elderName, item.medName, item.scheduled.In(s.location).Format("15:04"))
+		// The dose is the event, so a caregiver who was alerted is not alerted again.
+		err := s.SendToCaregivers(ctx, item.logID, item.elderID, message)
+		if err == nil {
+			_, err = s.db.ExecContext(ctx, `UPDATE medication_logs SET missed_alert_sent_at=NOW() WHERE id=$1`, item.logID)
+		}
+		if err != nil {
+			failures = append(failures, fmt.Errorf("missed dose %s: %w", item.logID, err))
+		}
+	}
+	return errors.Join(failures...)
+}
+
 // HandleWithRetry handles an event, repeating it after temporary failures. It
 // returns an error only when ctx ends, so that the event is read again later.
 func (s *Service) HandleWithRetry(ctx context.Context, event events.Event) error {
