@@ -39,17 +39,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dearly.app.data.remote.UserDto
+import com.dearly.app.service.DearlyNotifications
 import com.dearly.app.ui.elder.ElderFooter
 import com.dearly.app.ui.elder.ElderTab
 import com.dearly.app.ui.components.VoiceCaptureButton
+import com.dearly.app.ui.components.notificationsEnabled
 import java.io.File
 
 private val SettingsBlue = Color(0xFF294EC6)
-private enum class SettingsOption { ACCOUNT, NOTIFICATIONS, LANGUAGE, SUPPORT }
+private enum class SettingsOption { ACCOUNT, LANGUAGE, SUPPORT }
 
 @Composable
 fun CaregiverSettingsScreen(
@@ -156,6 +159,8 @@ private fun SettingsContent(
     onUnlinkElder: (String) -> Unit,
     onEnrollVoice: (File) -> Unit
 ) {
+    val context = LocalContext.current
+    val notificationChannel = if (elderMode) DearlyNotifications.REMINDERS else DearlyNotifications.FAMILY
     var activeOption by remember { mutableStateOf<SettingsOption?>(null) }
     var language by remember { mutableStateOf("Tiếng Việt") }
     var role by remember { mutableStateOf(initialAccountRole) }
@@ -195,7 +200,11 @@ private fun SettingsContent(
                         "$voiceEnrollmentCount/5 câu đã lưu"
                     ) { showVoiceEnrollment = true }
                 }
-                SettingRow(Icons.Outlined.Notifications, "Thông báo") { activeOption = SettingsOption.NOTIFICATIONS }
+                SettingRow(
+                    Icons.Outlined.Notifications,
+                    "Thông báo",
+                    if (notificationsEnabled(notificationChannel)) "Đang bật" else "Đang tắt"
+                ) { DearlyNotifications.openSettings(context) }
                 SettingRow(Icons.Outlined.Language, "Ngôn ngữ", language) { activeOption = SettingsOption.LANGUAGE }
                 SettingRow(Icons.Outlined.Support, "Hỗ trợ") { activeOption = SettingsOption.SUPPORT }
             }
@@ -547,14 +556,12 @@ private fun SettingsOptionDialog(
     onRoleChange: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var medicationAlerts by remember { mutableStateOf(true) }
     var pendingRole by remember(role) { mutableStateOf(role) }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Color.White,
         title = { Text(when (option) {
             SettingsOption.ACCOUNT -> "Cài đặt tài khoản"
-            SettingsOption.NOTIFICATIONS -> "Thông báo"
             SettingsOption.LANGUAGE -> "Ngôn ngữ"
             SettingsOption.SUPPORT -> "Hỗ trợ"
         }, color = SettingsBlue, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
@@ -575,9 +582,6 @@ private fun SettingsOptionDialog(
                         modifier = Modifier.padding(top = 8.dp),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
-                }
-                SettingsOption.NOTIFICATIONS -> Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    NotificationToggle("Nhắc lịch uống thuốc", medicationAlerts) { medicationAlerts = it }
                 }
                 SettingsOption.LANGUAGE -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     LanguageChoice("Tiếng Việt", language, onLanguageChange)
@@ -626,14 +630,6 @@ private fun RoleChoice(label: String, description: String, selectedRole: String,
             Text(label, color = SettingsBlue, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Text(description, color = Color(0xFF67736F), fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
-    }
-}
-
-@Composable
-private fun NotificationToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), color = Color(0xFF162750), fontSize = 14.sp)
-        androidx.compose.material3.Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 

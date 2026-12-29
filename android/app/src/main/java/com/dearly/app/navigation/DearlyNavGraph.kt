@@ -37,6 +37,7 @@ import com.dearly.app.ui.elder.ElderCallingScreen
 import com.dearly.app.ui.elder.ElderMedicationScreen
 import com.dearly.app.ui.elder.ElderSettingScreen
 import com.dearly.app.ui.DearlyViewModel
+import com.dearly.app.ui.components.ReminderPermission
 import com.dearly.app.domain.PhoneNumberNormalizer
 import com.dearly.app.domain.model.UserRole
 import com.dearly.app.R
@@ -349,6 +350,7 @@ fun DearlyNavGraph(
                 viewModel.refreshContacts()
                 viewModel.refreshMedications()
             }
+            ReminderPermission(isElder = false)
             CaregiverActivityScreen(
                 medicationLogs = medicationLogs,
                 contactsCount = contacts.size,
@@ -419,6 +421,7 @@ fun DearlyNavGraph(
             )
         }
         composable(Screen.ElderCalls.route) {
+            ReminderPermission(isElder = true)
             ElderCallingScreen(
                 busy = uiState.busy,
                 transcript = uiState.voiceTranscript,
