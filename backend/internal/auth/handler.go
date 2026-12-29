@@ -60,6 +60,11 @@ func (h *Handler) RefreshToken(c *gin.Context) {
 		return
 	}
 	session, err := h.service.Refresh(c.Request.Context(), request.RefreshToken)
+	if err != nil && !errors.Is(err, ErrInvalidToken) {
+		// The app signs the user out on 401, so an outage must not look like one.
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "refresh_unavailable"})
+		return
+	}
 	if err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid_refresh_token"})
 		return

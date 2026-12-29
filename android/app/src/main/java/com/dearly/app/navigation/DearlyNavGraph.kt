@@ -219,6 +219,17 @@ fun DearlyNavGraph(
             requestPhoneVerification(e164PhoneNumber, resendToken, false)
         }
     }
+    LaunchedEffect(uiState.sessionExpired) {
+        if (uiState.sessionExpired) {
+            authenticationBusy = false
+            authenticationError = "Phiên đăng nhập đã hết hạn. Bác hãy đăng nhập lại nhé."
+            navController.navigate(Screen.PublicAssistant.route) {
+                popUpTo(navController.graph.id) { inclusive = true }
+            }
+            navController.navigate(Screen.PhoneAuth.route)
+            viewModel.sessionExpiredShown()
+        }
+    }
     val resolvedStartDestination = if (startDestination == Screen.Onboarding.route) {
         when (uiState.sessionRole) {
             UserRole.CAREGIVER -> Screen.CaregiverActivity.route

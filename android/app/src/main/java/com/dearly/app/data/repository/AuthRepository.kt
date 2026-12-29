@@ -13,6 +13,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -21,6 +22,8 @@ class AuthRepository @Inject constructor(
     private val api: DearlyApi,
     private val tokenStore: TokenStore
 ) {
+    val sessionExpired: Flow<Unit> = tokenStore.expired
+
     suspend fun createBackendSession(role: UserRole): UserDto {
         return createBackendSession(role.name)
     }
@@ -63,6 +66,9 @@ class AuthRepository @Inject constructor(
     /** Signing out must not hang or fail because Firebase cannot be reached. */
     private suspend fun <T> quickly(block: suspend () -> T): T? =
         runCatching { withTimeoutOrNull(5_000) { block() } }.getOrNull()
+
+    /** The server has already ended the session, so only this phone is signed out. */
+    fun forgetExpiredSession() = FirebaseAuth.getInstance().signOut()
 
     fun userId(): String? = tokenStore.userId()
     fun role(): String? = tokenStore.role()
