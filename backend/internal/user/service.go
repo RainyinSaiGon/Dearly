@@ -217,22 +217,31 @@ func (s *Service) GetEldersForCaregiver(ctx context.Context, caregiverID string)
 		return nil, fmt.Errorf("list elders: %w", err)
 	}
 	defer rows.Close()
-	// A caregiver without a linked elder is a normal onboarding state. Return
-	// an empty JSON array rather than null so Android can deserialize it as a
-	// non-null List<UserDto>.
-	profiles := make([]Profile, 0)
+	var elderIDs []string
 	for rows.Next() {
 		var elderID string
 		if err := rows.Scan(&elderID); err != nil {
 			return nil, err
 		}
+		elderIDs = append(elderIDs, elderID)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// The rows are finished, so the queries below do not hold a second connection.
+	//
+	// A caregiver without a linked elder is a normal onboarding state. Return
+	// an empty JSON array rather than null so Android can deserialize it as a
+	// non-null List<UserDto>.
+	profiles := make([]Profile, 0)
+	for _, elderID := range elderIDs {
 		profile, err := s.GetByID(ctx, elderID)
 		if err != nil {
 			return nil, err
 		}
 		profiles = append(profiles, *profile)
 	}
-	return profiles, rows.Err()
+	return profiles, nil
 }
 
 func (s *Service) CreateCaregiverLinkCode(ctx context.Context, elderID string) (*CaregiverLinkCode, error) {

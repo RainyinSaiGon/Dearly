@@ -12,6 +12,7 @@ import (
 
 	"github.com/dearly/backend/pkg/appclock"
 	"github.com/dearly/backend/pkg/events"
+	"github.com/lib/pq"
 )
 
 var ErrNotFound = errors.New("medication not found")
@@ -78,14 +79,16 @@ func (s *Service) List(ctx context.Context, elderID string) ([]Medication, error
 		if err := json.Unmarshal(slotsJSON, &medication.TimeSlots); err != nil {
 			return nil, err
 		}
-		logs, err := s.todayLogs(ctx, medication)
-		if err != nil {
-			return nil, err
-		}
-		medication.TodayLogs = logs
 		medications = append(medications, medication)
 	}
-	return medications, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// The rows are finished, so this does not hold a second connection.
+	if err := s.loadTodayLogs(ctx, medications); err != nil {
+		return nil, fmt.Errorf("list medication logs: %w", err)
+	}
+	return medications, nil
 }
 
 func (s *Service) Create(ctx context.Context, elderID string, input Input) (*Medication, error) {
@@ -281,33 +284,47 @@ func (s *Service) EnsureDoseLogs(ctx context.Context, elderID string, daysAhead 
 }
 
 func (s *Service) todayLogs(ctx context.Context, medication Medication) ([]DoseLog, error) {
+	medications := []Medication{medication}
+	err := s.loadTodayLogs(ctx, medications)
+	return medications[0].TodayLogs, err
+}
+
+// loadTodayLogs fills in today's doses of all the medications with one query.
+func (s *Service) loadTodayLogs(ctx context.Context, medications []Medication) error {
+	ids := make([]string, len(medications))
+	byID := make(map[string]*Medication, len(medications))
+	for i := range medications {
+		medications[i].TodayLogs = make([]DoseLog, 0)
+		ids[i] = medications[i].ID
+		byID[ids[i]] = &medications[i]
+	}
 	dayStart, dayEnd := appclock.DayBounds(time.Now(), s.location)
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id::text, scheduled_time, status, taken_at
+		SELECT id::text, medication_id::text, scheduled_time, status, taken_at
 		FROM medication_logs
-		WHERE medication_id=$1 AND scheduled_time >= $2 AND scheduled_time < $3
-		ORDER BY scheduled_time`, medication.ID, dayStart, dayEnd)
+		WHERE medication_id = ANY($1::uuid[]) AND scheduled_time >= $2 AND scheduled_time < $3
+		ORDER BY scheduled_time`, pq.Array(ids), dayStart, dayEnd)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer rows.Close()
-	logs := make([]DoseLog, 0)
 	for rows.Next() {
-		var id, status string
+		var id, medicationID, status string
 		var scheduled time.Time
 		var takenAt sql.NullTime
-		if err := rows.Scan(&id, &scheduled, &status, &takenAt); err != nil {
-			return nil, err
+		if err := rows.Scan(&id, &medicationID, &scheduled, &status, &takenAt); err != nil {
+			return err
 		}
+		medication := byID[medicationID]
 		log := DoseLog{ID: id, MedicationID: medication.ID, MedicationName: medication.Name,
 			ScheduledTime: scheduled.UTC().Format(time.RFC3339), Status: status}
 		if takenAt.Valid {
 			value := takenAt.Time.UTC().Format(time.RFC3339)
 			log.TakenAt = &value
 		}
-		logs = append(logs, log)
+		medication.TodayLogs = append(medication.TodayLogs, log)
 	}
-	return logs, rows.Err()
+	return rows.Err()
 }
 
 func validate(input *Input) error {
