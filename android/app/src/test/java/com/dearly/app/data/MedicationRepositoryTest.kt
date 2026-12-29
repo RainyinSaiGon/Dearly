@@ -28,7 +28,7 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
+@Config(sdk = [35], application = Application::class)
 class MedicationRepositoryTest {
     private val database = Room.inMemoryDatabaseBuilder(
         RuntimeEnvironment.getApplication(), DearlyDatabase::class.java
