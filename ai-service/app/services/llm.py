@@ -29,7 +29,9 @@ For display_transcript, correct only obvious Vietnamese punctuation, capitalizat
 diacritics, and unambiguous speech-recognition spelling errors. Never invent, remove,
 or change the meaning of words; when uncertain, return the original wording. Never
 translate the transcript or replace it with words from another language.
-For CALL_CONTACT extract contact_name. For MARK_TAKEN extract medication_name when spoken."""
+For CALL_CONTACT extract contact_name. For MARK_TAKEN extract medication_name when spoken.
+MARK_TAKEN is only for a statement that a dose was taken. A question or denial about
+taking medicine, such as "Tôi đã uống thuốc chưa?", is CHECK_MEDICATIONS."""
 
 
 class LLMService:
@@ -59,6 +61,10 @@ class LLMService:
         intent = str(result.get("intent", "UNKNOWN")).upper()
         if intent not in KNOWN_INTENTS:
             intent = "UNKNOWN"
+        if intent == "MARK_TAKEN" and not confirms_dose(transcript):
+            # Holds for OpenAI's answers too.
+            result = _result("CHECK_MEDICATIONS", {})
+            intent = "CHECK_MEDICATIONS"
         entities = result.get("entities")
         if not isinstance(entities, dict):
             entities = {}
@@ -131,25 +137,56 @@ def _normalized_words(value: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", without_accents)
 
 
+# Whole words that turn "đã uống" into a question, a denial or a condition.
+# Missing a confirmation only means asking again; inventing one is unsafe.
+NOT_A_CONFIRMATION = (
+    "chưa", "không", "chẳng", "đừng", "quên", "đâu", "nếu", "hay",
+    "ai", "gì", "nào", "mấy", "bao nhiêu", "bao giờ", "sao", "phải chăng",
+)
+QUESTION_ENDINGS = (" à", " hả", " nhỉ", " ư")
+TAKEN_PHRASES = ("đã uống", "uống xong", "đánh dấu thuốc")
+CALL_REQUEST = re.compile(
+    r"^(?:(?:dearly|ơi|hãy|làm ơn|xin|nhờ|giúp|cho|tôi|bác|ông|bà|mình|muốn|cần) )*"
+    r"gọi (?!là\b|tên\b|món\b)"
+)
+CALL_PREFIX = re.compile(r"\bgọi (?:(?:điện thoại|điện|video|cho|tới|đến) )*(.+)$")
+FILLER_ENDING = re.compile(r"(?:^| )(?:rồi|xong|nhé|nha|ạ|đi|với|giúp tôi|giùm tôi|được không)$")
+
+
 def classify_locally(transcript: str) -> dict[str, Any]:
-    normalized = transcript.casefold()
-    if any(phrase in normalized for phrase in ("đã uống", "uống xong", "đánh dấu thuốc")):
-        medication = _tail_after(normalized, ("thuốc",))
+    text = _plain(transcript)
+    if _has(text, *TAKEN_PHRASES):
+        if not confirms_dose(transcript):
+            return _result("CHECK_MEDICATIONS", {})
+        medication = _medication_name(text)
         return _result("MARK_TAKEN", {"medication_name": medication} if medication else {})
-    if any(phrase in normalized for phrase in ("gọi cho", "gọi điện", "video call")):
-        contact = _tail_after(normalized, ("gọi cho", "gọi điện cho"))
+    if _has(text, "đừng gọi", "không gọi", "chưa gọi", "ai gọi"):
+        return _result("UNKNOWN", {})
+    if _has(text, "gọi cho", "gọi điện", "gọi video", "video call") or CALL_REQUEST.match(text):
+        match = CALL_PREFIX.search(text)
+        contact = _without_fillers(match.group(1)) if match else ""
         return _result("CALL_CONTACT", {"contact_name": contact} if contact else {})
-    if any(phrase in normalized for phrase in ("cài đặt", "âm lượng", "ngôn ngữ", "giao diện")):
+    if _has(text, "cài đặt", "âm lượng", "ngôn ngữ", "giao diện"):
         return _result("UPDATE_SETTINGS", {})
-    if any(phrase in normalized for phrase in ("mấy giờ", "bao nhiêu giờ", "giờ hiện tại")):
-        return _result("ASK_TIME", {})
-    if any(phrase in normalized for phrase in ("hôm nay ngày", "ngày bao nhiêu", "thứ mấy")):
-        return _result("ASK_DATE", {})
-    if "thuốc" in normalized:
+    asks_time = _has(text, "mấy giờ", "bao nhiêu giờ", "giờ hiện tại")
+    # Before the time and date, so that "Mấy giờ uống thuốc?" reads the schedule.
+    if _has(text, "thuốc") or (asks_time and _has(text, "uống")):
         return _result("CHECK_MEDICATIONS", {})
-    if any(phrase in normalized for phrase in ("xin chào", "chào dearly", "chào bạn")):
+    if asks_time:
+        return _result("ASK_TIME", {})
+    if _has(text, "hôm nay ngày", "hôm nay là ngày", "ngày mấy", "ngày bao nhiêu", "thứ mấy"):
+        return _result("ASK_DATE", {})
+    if _has(text, "xin chào", "chào dearly", "chào bạn"):
         return _result("GREETING", {})
     return _result("UNKNOWN", {})
+
+
+def confirms_dose(transcript: str) -> bool:
+    """False for questions and denials such as "Tôi đã uống thuốc chưa?"."""
+    text = _plain(transcript)
+    return not (
+        "?" in transcript or _has(text, *NOT_A_CONFIRMATION) or text.endswith(QUESTION_ENDINGS)
+    )
 
 
 def local_response(intent: str, entities: dict[str, Any]) -> str:
@@ -174,9 +211,22 @@ def _result(intent: str, entities: dict[str, str]) -> dict[str, Any]:
     }
 
 
-def _tail_after(text: str, markers: tuple[str, ...]) -> str:
-    for marker in markers:
-        match = re.search(rf"{re.escape(marker)}\s+(.+)$", text)
-        if match:
-            return match.group(1).strip(" .,!?")
-    return ""
+def _plain(transcript: str) -> str:
+    text = unicodedata.normalize("NFC", transcript).casefold()
+    return " ".join(re.sub(r"[.,!?;:…\"“”]+(?=\s|$)|[\"“”]", " ", text).split())
+
+
+def _has(text: str, *phrases: str) -> bool:
+    return any(f" {phrase} " in f" {text} " for phrase in phrases)
+
+
+def _medication_name(text: str) -> str:
+    tail = re.split(r"\b(?:đã uống|uống xong|đánh dấu)\b", text)[-1]
+    return _without_fillers(re.split(r"\bthuốc\b", tail)[-1])
+
+
+def _without_fillers(text: str) -> str:
+    text = text.strip()
+    while match := FILLER_ENDING.search(text):
+        text = text[: match.start()]
+    return text
