@@ -47,6 +47,7 @@ class NoContentResponseTest {
             "deleteMedication" to { api.deleteMedication("id", null) },
             "deleteContact" to { api.deleteContact("id", null) },
             "unlinkElder" to { api.unlinkElder("id") },
+            "snooze" to { api.snooze("id", DoseRequest(null, dose.scheduledTime)) },
             "setPin" to { api.setPin(PinRequest("1234", null)) },
             "removeElderPin" to { api.removeElderPin("id") },
             "logout" to { api.logout(LogoutRequest("token", "phone")) },

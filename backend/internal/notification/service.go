@@ -42,13 +42,13 @@ func NewService(db *sql.DB, messagingClient *messaging.Client) *Service {
 	return &Service{db: db, messaging: messagingClient, location: appclock.LocationFromEnv(), wait: wait}
 }
 
-func (s *Service) RegisterToken(ctx context.Context, userID, token string) error {
+func (s *Service) RegisterToken(ctx context.Context, userID, token string, buildsReminders bool) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	if err := pushtoken.Assign(ctx, tx, userID, token); err != nil {
+	if err := pushtoken.Assign(ctx, tx, userID, token, buildsReminders); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -82,13 +82,19 @@ func (s *Service) List(ctx context.Context, userID string) ([]map[string]any, er
 
 func (s *Service) SendMedicationReminder(ctx context.Context, elderID, medicationID, medName string, scheduled time.Time) error {
 	var token sql.NullString
-	if err := s.db.QueryRowContext(ctx, `SELECT fcm_token FROM users WHERE id=$1`, elderID).Scan(&token); err != nil {
+	var buildsReminders bool
+	if err := s.db.QueryRowContext(ctx, `
+		SELECT fcm_token, phone_builds_reminders FROM users WHERE id=$1`, elderID).Scan(&token, &buildsReminders); err != nil {
 		return err
 	}
 	if !token.Valid || token.String == "" {
 		return nil
 	}
-	return s.send(ctx, elderID, s.reminderMessage(token.String, medicationID, medName, scheduled))
+	message := s.reminderMessage(token.String, medicationID, medName, scheduled)
+	if buildsReminders {
+		message = phoneBuiltMessage(message)
+	}
+	return s.send(ctx, elderID, message)
 }
 
 func (s *Service) reminderMessage(token, medicationID, medName string, scheduled time.Time) *messaging.Message {
@@ -104,6 +110,16 @@ func (s *Service) reminderMessage(token, medicationID, medName string, scheduled
 		},
 		Android: androidConfig(reminderChannel),
 	}
+}
+
+// phoneBuiltMessage moves the text into the data. Android then hands the message
+// to the app instead of showing it itself, and the app can add buttons.
+func phoneBuiltMessage(message *messaging.Message) *messaging.Message {
+	message.Data["title"] = message.Notification.Title
+	message.Data["body"] = message.Notification.Body
+	message.Notification = nil
+	message.Android = &messaging.AndroidConfig{Priority: "high"}
+	return message
 }
 
 func androidConfig(channel string) *messaging.AndroidConfig {

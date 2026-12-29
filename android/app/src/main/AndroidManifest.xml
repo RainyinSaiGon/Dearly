@@ -57,6 +57,10 @@
             </intent-filter>
         </service>
 
+        <receiver
+            android:name=".service.SnoozeReceiver"
+            android:exported="false" />
+
     </application>
 
 </manifest>

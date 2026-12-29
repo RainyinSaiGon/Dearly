@@ -9,6 +9,7 @@ import com.dearly.app.data.local.MedicationEntity
 import com.dearly.app.data.remote.DearlyApi
 import com.dearly.app.data.remote.DoseRequest
 import com.dearly.app.data.remote.MedicationRequest
+import com.dearly.app.domain.DoseKey
 import com.dearly.app.domain.model.DoseStatus
 import com.dearly.app.domain.model.MedicationLog
 import com.dearly.app.domain.model.Medication
@@ -146,6 +147,20 @@ class MedicationRepository @Inject constructor(
         // The dose is saved at this point. A failed refresh must not look like a
         // failed confirmation, because the elder might take the dose again.
         refreshQuietly(elderId)
+    }
+
+    /**
+     * Asks for another reminder in ten minutes, for the signed-in elder. Returns false
+     * if the dose needs none, because it was confirmed or removed in the meantime.
+     */
+    suspend fun snooze(dose: DoseKey): Boolean {
+        try {
+            api.snooze(dose.medicationId, DoseRequest(null, dose.scheduledTime.toString()))
+        } catch (error: HttpException) {
+            if (error.code() != 404 && error.code() != 409) throw error
+            return false
+        }
+        return true
     }
 
     suspend fun refreshQuietly(elderId: String?) {

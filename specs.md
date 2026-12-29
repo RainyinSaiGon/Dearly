@@ -267,7 +267,7 @@ The caregiver configures the elder's environment through a dedicated setup flow:
 - Support / Help
 - Sign out
 
-> **Medication snooze**: Elder can dismiss or snooze (10 min) a medication reminder directly from the **Android notification shade** via action buttons, without opening the app.
+> **Medication snooze**: Elder can snooze (10 min) a medication reminder directly from the **Android notification shade** via "Nhắc lại", without opening the app. "Đã uống" opens the confirmation for that dose, because a dose is confirmed only with the elder's voice or PIN.
 
 ---
 

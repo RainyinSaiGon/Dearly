@@ -38,11 +38,16 @@ class AuthRepository @Inject constructor(
             ?: error("Firebase did not return an ID token")
         val session = api.createSession(SessionRequest(firebaseIdToken, role))
         tokenStore.save(session.accessToken, session.refreshToken, session.user.id, session.user.role)
+        registerPhone()
+        return session.user
+    }
+
+    /** Lets the server send pushes to this phone, in the form that this app version can show. */
+    suspend fun registerPhone() {
         runCatching {
             val fcmToken = FirebaseMessaging.getInstance().token.await()
             api.registerFcmToken(FcmTokenRequest(fcmToken))
         }
-        return session.user
     }
 
     suspend fun elders(): List<UserDto> = api.elders()

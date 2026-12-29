@@ -20,13 +20,14 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup) {
 
 func (h *Handler) RegisterToken(c *gin.Context) {
 	var request struct {
-		FCMToken string `json:"fcm_token" binding:"required"`
+		FCMToken        string `json:"fcm_token" binding:"required"`
+		BuildsReminders bool   `json:"builds_reminders"`
 	}
 	if err := c.ShouldBindJSON(&request); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_request"})
 		return
 	}
-	if err := h.service.RegisterToken(c.Request.Context(), auth.UserID(c), request.FCMToken); err != nil {
+	if err := h.service.RegisterToken(c.Request.Context(), auth.UserID(c), request.FCMToken, request.BuildsReminders); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "token_registration_failed"})
 		return
 	}

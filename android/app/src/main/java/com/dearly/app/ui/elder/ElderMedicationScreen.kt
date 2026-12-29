@@ -15,6 +15,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +26,8 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.dearly.app.domain.DoseKey
+import com.dearly.app.domain.key
 import com.dearly.app.domain.model.DoseStatus
 import com.dearly.app.domain.model.MedicationLog
 import com.dearly.app.ui.PIN_LENGTH
@@ -35,6 +38,8 @@ import java.io.File
 @Composable
 fun ElderMedicationScreen(
     logs: List<MedicationLog> = emptyList(),
+    doseToConfirm: DoseKey? = null,
+    onDoseOpened: () -> Unit = {},
     busy: Boolean = false,
     error: String? = null,
     onVerifyTaken: (MedicationLog, File, () -> Unit) -> Unit = { _, _, _ -> },
@@ -45,6 +50,13 @@ fun ElderMedicationScreen(
     onOpenSettings: () -> Unit = {}
 ) {
     var selectedId by remember { mutableStateOf<String?>(null) }
+    // From a reminder. The schedule may still be loading.
+    LaunchedEffect(doseToConfirm, logs) {
+        val log = doseToConfirm?.let { dose -> logs.find { it.key == dose } } ?: return@LaunchedEffect
+        onClearError()
+        selectedId = log.id
+        onDoseOpened()
+    }
     val selected = logs.find { it.id == selectedId && it.status != DoseStatus.TAKEN }
     Column(Modifier.fillMaxSize().background(Paper)) {
         ElderHeader(0.dp)
