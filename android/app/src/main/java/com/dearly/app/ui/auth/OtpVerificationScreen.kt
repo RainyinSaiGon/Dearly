@@ -133,6 +133,9 @@ fun OtpVerificationScreen(
                         TextButton(
                             onClick = {
                                 secondsRemaining = 60
+                                // The old code no longer counts.
+                                otp.indices.forEach { otp[it] = "" }
+                                focusRequesters.first().requestFocus()
                                 onResend()
                             },
                             enabled = !busy,
@@ -240,6 +243,7 @@ fun OtpVerificationScreen(
 
 @Composable
 private fun OtpErrorMessage(error: String) {
+    val text = otpProblem(error)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -260,14 +264,14 @@ private fun OtpErrorMessage(error: String) {
         Spacer(modifier = Modifier.width(10.dp))
         Column {
             Text(
-                text = "Mã xác thực chưa đúng",
+                text = text.title,
                 color = OtpErrorText,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = localizedOtpError(error),
+                text = text.message,
                 color = Color(0xFF70413D),
                 fontSize = 12.sp,
                 lineHeight = 17.sp
@@ -276,16 +280,23 @@ private fun OtpErrorMessage(error: String) {
     }
 }
 
-private fun localizedOtpError(error: String): String {
+internal data class OtpProblem(val title: String, val message: String)
+
+/** Firebase reports errors as English text; the app's own messages start with "Không thể". */
+internal fun otpProblem(error: String): OtpProblem {
     val normalized = error.lowercase()
+    fun mentions(vararg words: String) = words.any { it in normalized }
     return when {
-        "expired" in normalized || "hết hạn" in normalized ->
-            "Mã có thể đã hết hạn. Bác hãy yêu cầu gửi lại mã mới nhé."
-        "network" in normalized || "kết nối" in normalized ->
-            "Không thể kết nối ngay lúc này. Bác kiểm tra mạng rồi thử lại nhé."
-        "invalid" in normalized || "verification code" in normalized || "sms/totp" in normalized ->
-            "Bác hãy kiểm tra tin nhắn và nhập lại 6 số vừa nhận được nhé."
-        else -> "Bác hãy kiểm tra tin nhắn và nhập lại mã xác thực nhé."
+        mentions("expired", "hết hạn") ->
+            OtpProblem("Mã xác thực đã hết hạn", "Bác hãy nhấn Gửi lại mã để nhận mã mới nhé.")
+        mentions("network", "kết nối") ->
+            OtpProblem("Chưa có kết nối mạng", "Bác kiểm tra mạng rồi thử lại nhé.")
+        mentions("unusual activity", "too many", "quota") ->
+            OtpProblem("Đã thử quá nhiều lần", "Bác hãy đợi một lúc rồi thử lại nhé.")
+        mentions("verification code", "sms/totp") ->
+            OtpProblem("Mã xác thực chưa đúng", "Bác hãy kiểm tra tin nhắn và nhập lại 6 số vừa nhận được nhé.")
+        error.startsWith("Không thể") -> OtpProblem("Chưa đăng nhập được", error)
+        else -> OtpProblem("Chưa đăng nhập được", "Bác hãy thử lại sau ít phút nhé.")
     }
 }
 
