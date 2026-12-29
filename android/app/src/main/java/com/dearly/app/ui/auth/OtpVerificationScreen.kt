@@ -4,27 +4,32 @@ import android.graphics.Color as AndroidColor
 import android.webkit.WebView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,11 +49,13 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -73,9 +80,6 @@ fun OtpVerificationScreen(
     var secondsRemaining by remember { mutableIntStateOf(60) }
     var focusedIndex by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(Unit) {
-        focusRequesters.first().requestFocus()
-    }
     LaunchedEffect(secondsRemaining) {
         if (secondsRemaining > 0) {
             delay(1_000)
@@ -83,133 +87,153 @@ fun OtpVerificationScreen(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(OtpBackground)
+            .imePadding()
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-        OtpHeader()
-        Spacer(modifier = Modifier.height(64.dp))
-        OtpIllustration()
-        Spacer(modifier = Modifier.height(0.dp))
-        Text(
-            text = "Xác thực số điện thoại",
-            color = OtpBlue,
-            fontSize = 28.sp,
-            lineHeight = 36.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = if (secondsRemaining > 0) "Gửi lại mã sau ${secondsRemaining}s" else "Bạn chưa nhận được mã?",
-            color = Color(0xFF414844),
-            fontSize = 14.sp
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        if (secondsRemaining > 0) {
-            Text("Gửi lại mã", color = Color(0xFF6B7280), fontSize = 11.sp)
-        } else {
-            Text(
-                text = "Gửi lại mã",
-                color = OtpBlue,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable(enabled = !busy) {
-                    secondsRemaining = 60
-                    onResend()
+        // The picture gets the space left over by everything else, so it goes away when the
+        // keyboard is open, on short screens and with large text.
+        val illustrationHeight = (maxHeight - 190.dp - 160.dp * LocalDensity.current.fontScale)
+            .coerceAtMost(280.dp)
+        val roomy = illustrationHeight >= 120.dp
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            // The button stays below the scrolling part, so it can never cover the code boxes.
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (roomy) {
+                    OtpHeader()
+                    OtpIllustration(illustrationHeight)
                 }
-            )
-        }
-        error?.let {
-            OtpErrorMessage(it)
-        }
-        Spacer(modifier = Modifier.height(if (error == null) 14.dp else 12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            otp.forEachIndexed { index, digit ->
-                BasicTextField(
-                    value = digit,
-                    onValueChange = { value ->
-                        val enteredDigits = value.filter(Char::isDigit)
-                        if (enteredDigits.isEmpty()) {
-                            otp[index] = ""
-                        } else {
-                            enteredDigits.take(otp.size - index).forEachIndexed { offset, enteredDigit ->
-                                otp[index + offset] = enteredDigit.toString()
-                            }
-                            focusRequesters[(index + enteredDigits.length).coerceAtMost(otp.lastIndex)]
-                                .requestFocus()
-                        }
-                    },
-                    singleLine = true,
-                    modifier = Modifier
-                        .size(width = 44.dp, height = 52.dp)
-                        .focusRequester(focusRequesters[index])
-                        .onFocusChanged { focusState ->
-                            if (focusState.isFocused) focusedIndex = index
-                        }
-                        .onPreviewKeyEvent { event ->
-                            if (
-                                event.type == KeyEventType.KeyDown &&
-                                event.key == Key.Backspace &&
-                                otp[index].isEmpty() &&
-                                index > 0
-                            ) {
-                                focusRequesters[index - 1].requestFocus()
-                                true
-                            } else {
-                                false
-                            }
-                        },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number,
-                        imeAction = if (index == otp.lastIndex) ImeAction.Done else ImeAction.Next
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onNext = { focusRequesters[(index + 1).coerceAtMost(otp.lastIndex)].requestFocus() },
-                        onDone = { if (otp.all { it.length == 1 }) onContinue(otp.joinToString("")) }
-                    ),
-                    textStyle = androidx.compose.ui.text.TextStyle(
-                        color = OtpBlue,
-                        textAlign = TextAlign.Center,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    cursorBrush = SolidColor(OtpBlue),
-                    decorationBox = { innerTextField ->
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(Color.White, RoundedCornerShape(7.dp))
-                                .border(
-                                    width = if (focusedIndex == index) 2.dp else 1.dp,
-                                    color = if (focusedIndex == index) OtpBlue else Color(0xFF8A8F98),
-                                    shape = RoundedCornerShape(7.dp)
-                                ),
-                            contentAlignment = Alignment.Center
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Xác thực số điện thoại",
+                    color = OtpBlue,
+                    fontSize = 28.sp,
+                    lineHeight = 36.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 20.dp)
+                )
+                Box(modifier = Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+                    if (secondsRemaining > 0) {
+                        Text(
+                            text = "Gửi lại mã sau ${secondsRemaining}s",
+                            color = Color(0xFF414844),
+                            fontSize = 18.sp
+                        )
+                    } else {
+                        TextButton(
+                            onClick = {
+                                secondsRemaining = 60
+                                onResend()
+                            },
+                            enabled = !busy,
+                            colors = ButtonDefaults.textButtonColors(contentColor = OtpBlue)
                         ) {
-                            innerTextField()
+                            Text("Gửi lại mã", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         }
                     }
-                )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    otp.forEachIndexed { index, digit ->
+                        BasicTextField(
+                            value = digit,
+                            onValueChange = { value ->
+                                val enteredDigits = value.filter(Char::isDigit)
+                                if (enteredDigits.isEmpty()) {
+                                    otp[index] = ""
+                                } else {
+                                    enteredDigits.take(otp.size - index).forEachIndexed { offset, enteredDigit ->
+                                        otp[index + offset] = enteredDigit.toString()
+                                    }
+                                    focusRequesters[(index + enteredDigits.length).coerceAtMost(otp.lastIndex)]
+                                        .requestFocus()
+                                }
+                            },
+                            singleLine = true,
+                            modifier = Modifier
+                                .width(44.dp)
+                                .heightIn(min = 52.dp)
+                                .focusRequester(focusRequesters[index])
+                                .onFocusChanged { focusState ->
+                                    if (focusState.isFocused) focusedIndex = index
+                                }
+                                .onPreviewKeyEvent { event ->
+                                    if (
+                                        event.type == KeyEventType.KeyDown &&
+                                        event.key == Key.Backspace &&
+                                        otp[index].isEmpty() &&
+                                        index > 0
+                                    ) {
+                                        focusRequesters[index - 1].requestFocus()
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                },
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number,
+                                imeAction = if (index == otp.lastIndex) ImeAction.Done else ImeAction.Next
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onNext = { focusRequesters[(index + 1).coerceAtMost(otp.lastIndex)].requestFocus() },
+                                onDone = { if (otp.all { it.length == 1 }) onContinue(otp.joinToString("")) }
+                            ),
+                            textStyle = androidx.compose.ui.text.TextStyle(
+                                color = OtpBlue,
+                                textAlign = TextAlign.Center,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            cursorBrush = SolidColor(OtpBlue),
+                            decorationBox = { innerTextField ->
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 52.dp)
+                                        .background(Color.White, RoundedCornerShape(7.dp))
+                                        .border(
+                                            width = if (focusedIndex == index) 2.dp else 1.dp,
+                                            color = if (focusedIndex == index) OtpBlue else Color(0xFF8A8F98),
+                                            shape = RoundedCornerShape(7.dp)
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    innerTextField()
+                                }
+                            }
+                        )
+                    }
+                }
+                error?.let { OtpErrorMessage(it) }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+            Button(
+                onClick = { onContinue(otp.joinToString("")) },
+                enabled = !busy && otp.all { it.length == 1 },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp)
+                    .heightIn(min = 56.dp),
+                shape = RoundedCornerShape(28.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = OtpBlue)
+            ) {
+                Text("Tiếp tục  →", fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
         }
-        }
-        Button(
-            onClick = { onContinue(otp.joinToString("")) },
-            enabled = !busy && otp.all { it.length == 1 },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, bottom = 64.dp)
-                .height(56.dp),
-            shape = RoundedCornerShape(28.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = OtpBlue)
-        ) {
-            Text("Tiếp tục  →", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+
+        // In here because the boxes only exist once this layout has been measured.
+        LaunchedEffect(Unit) {
+            focusRequesters.first().requestFocus()
         }
     }
 }
@@ -278,7 +302,7 @@ private fun OtpHeader() {
 }
 
 @Composable
-private fun OtpIllustration() {
+private fun OtpIllustration(height: Dp) {
     AndroidView(
         factory = { context ->
             WebView(context).apply {
@@ -293,7 +317,7 @@ private fun OtpIllustration() {
             }
         },
         modifier = Modifier
-            .size(width = 244.dp, height = 280.dp)
-            .offset(x = 20.dp, y = 12.dp)
+            .size(width = height * (244f / 280f), height = height)
+            .offset(x = 20.dp)
     )
 }
