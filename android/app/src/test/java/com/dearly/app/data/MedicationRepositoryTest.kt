@@ -84,4 +84,21 @@ class MedicationRepositoryTest {
 
         assertEquals(emptyList<MedicationEntity>(), dao.observeMedications("elder").first())
     }
+
+    @Test
+    fun `a caregiver confirms without a voice grant`() = runBlocking {
+        val api = Retrofit.Builder().baseUrl(server.url("/"))
+            .addConverterFactory(GsonConverterFactory.create()).build().create(DearlyApi::class.java)
+        val time = "2026-12-29T01:00:00Z"
+        server.enqueue(MockResponse().setResponseCode(204))
+        server.enqueue(MockResponse().setBody("[]"))
+
+        MedicationRepository(api, database, dao, Gson())
+            .markTaken("elder", MedicationLog(time, "m", "Amlodipine", time), null)
+
+        val request = server.takeRequest()
+        assertEquals("/medications/m/taken", request.path)
+        assertEquals(null, request.getHeader("X-Voice-Grant"))
+        assertEquals("""{"elder_id":"elder","scheduled_time":"$time"}""", request.body.readUtf8())
+    }
 }

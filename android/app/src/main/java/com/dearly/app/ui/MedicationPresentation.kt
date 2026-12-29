@@ -4,6 +4,7 @@ import com.dearly.app.domain.ScheduleZone
 import com.dearly.app.domain.model.DoseStatus
 import com.dearly.app.domain.model.MedicationLog
 import java.text.Normalizer
+import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 
@@ -26,6 +27,24 @@ internal fun DoseStatus.label(): String = when (this) {
     DoseStatus.SNOOZED -> "Đã hoãn"
     DoseStatus.MISSED -> "Đã lỡ giờ"
     DoseStatus.TAKEN -> "Đã uống"
+}
+
+/** A caregiver confirms only doses that are due, so that a slip cannot silence a later reminder. */
+internal fun MedicationLog.isDue(now: Instant): Boolean = runCatching {
+    !OffsetDateTime.parse(scheduledTime).toInstant().isAfter(now)
+}.getOrDefault(false)
+
+private const val ASK_FAMILY = "bác nhờ người thân xác nhận giúp trên điện thoại của họ nhé."
+
+internal const val VOICE_NOT_VERIFIED =
+    "Dearly chưa xác minh được giọng nói. Bác hãy nói ‘Đúng rồi’ thêm một lần. Nếu vẫn chưa được, $ASK_FAMILY"
+
+/** What to tell the elder when voice verification is refused, or null for other errors. */
+internal fun verificationProblem(status: Int): String? = when (status) {
+    409 -> "Bản ghi này đã được dùng để xác minh. Bác hãy nói lại ‘Đúng rồi’ nhé."
+    422 -> "Dearly chưa nghe rõ. Bác hãy nói ‘Đúng rồi’ gần micro hơn nhé."
+    429 -> "Dearly tạm dừng xác minh để bảo vệ tài khoản. Bác hãy thử lại sau 15 phút, hoặc $ASK_FAMILY"
+    else -> null
 }
 
 // Only accept a complete affirmative utterance. Speaker verification is still required.

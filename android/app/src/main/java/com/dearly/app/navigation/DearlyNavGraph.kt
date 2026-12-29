@@ -374,6 +374,7 @@ fun DearlyNavGraph(
                 hasLinkedElder = uiState.elderId != null,
                 busy = uiState.busy,
                 error = uiState.error,
+                onMarkTaken = viewModel::markTakenAsCaregiver,
                 onOpenCalls = { navController.navigate(Screen.CaregiverCalls.route) },
                 onOpenMedications = { navController.navigate(Screen.CaregiverMedications.route) },
                 onOpenSettings = { navController.navigate(Screen.CaregiverSettings.route) }

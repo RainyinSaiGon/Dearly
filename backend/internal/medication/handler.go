@@ -108,8 +108,16 @@ type doseRequest struct {
 	ScheduledTime string `json:"scheduled_time" binding:"required"`
 }
 
+// MarkTaken needs the voice of the elder, or a linked caregiver, who is known
+// from their own account. A caregiver can so help when voice does not work.
 func (h *Handler) MarkTaken(c *gin.Context) {
-	h.changeDose(c, h.service.MarkTaken, true)
+	h.changeDose(c, func(ctx context.Context, medicationID, elderID, scheduledTime string) error {
+		by := Confirmation{UserID: auth.UserID(c), Method: ConfirmedByVoice}
+		if auth.Role(c) == "CAREGIVER" {
+			by.Method = ConfirmedByCaregiver
+		}
+		return h.service.MarkTaken(ctx, medicationID, elderID, scheduledTime, by)
+	}, auth.Role(c) != "CAREGIVER")
 }
 
 func (h *Handler) Snooze(c *gin.Context) {

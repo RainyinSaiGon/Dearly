@@ -56,8 +56,9 @@ authorizes an action. It returns Vietnamese response text; Android converts that
 speech using its local `vi-VN` TextToSpeech engine. For a
 protected intent, the elder sends a second recording to `POST /voice/verify` with `intent`.
 A successful verification returns a random, two-minute, one-use grant. Protected endpoints
-consume the grant from `X-Voice-Grant`; for example, `POST /medications/:id/taken` accepts only
-an elder's own `MARK_TAKEN` grant. The database stores only the grant's SHA-256 hash.
+consume the grant from `X-Voice-Grant`; for example, `POST /medications/:id/taken` needs
+an elder's own `MARK_TAKEN` grant. A linked caregiver can confirm a dose without a grant. The dose
+stores who confirmed it and how (`VOICE` or `CAREGIVER`). The database stores only the grant's SHA-256 hash.
 
 An elder creates a ten-minute, one-use caregiver code with `POST /api/v1/users/me/link-code`.
 A caregiver redeems `{"link_code":"ABCD-2345"}` with `POST /api/v1/users/me/elders` and

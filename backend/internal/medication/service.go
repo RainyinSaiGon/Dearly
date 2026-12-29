@@ -27,6 +27,17 @@ const (
 	snoozeGrace = 10 * time.Minute
 )
 
+const (
+	ConfirmedByVoice     = "VOICE"
+	ConfirmedByCaregiver = "CAREGIVER"
+)
+
+// Confirmation says who confirmed a dose, and how.
+type Confirmation struct {
+	UserID string
+	Method string
+}
+
 type DoseLog struct {
 	ID             string  `json:"id"`
 	MedicationID   string  `json:"medication_id"`
@@ -196,20 +207,21 @@ func (s *Service) Delete(ctx context.Context, medicationID, elderID string) erro
 }
 
 // MarkTaken confirms a dose of the schedule. Confirming it again changes nothing.
-func (s *Service) MarkTaken(ctx context.Context, medicationID, elderID, scheduledTime string) error {
+func (s *Service) MarkTaken(ctx context.Context, medicationID, elderID, scheduledTime string, by Confirmation) error {
 	scheduled, err := time.Parse(time.RFC3339, scheduledTime)
 	if err != nil {
 		return errors.New("scheduled_time must be RFC3339")
 	}
-	var medName string
+	var medName, confirmedByName string
 	err = s.db.QueryRowContext(ctx, `
-		UPDATE medication_logs ml SET status='TAKEN', taken_at=NOW(), snoozed_until=NULL
+		UPDATE medication_logs ml SET status='TAKEN', taken_at=NOW(), snoozed_until=NULL,
+			confirmed_by=$4, confirmation_method=$5
 		FROM medications m
 		WHERE ml.medication_id=m.id AND m.id=$1 AND m.elder_id=$2 AND ml.scheduled_time=$3
 		  AND ml.status<>'TAKEN'
-		RETURNING m.name`,
-		medicationID, elderID, scheduled,
-	).Scan(&medName)
+		RETURNING m.name, (SELECT name FROM users WHERE id=$4)`,
+		medicationID, elderID, scheduled, by.UserID, by.Method,
+	).Scan(&medName, &confirmedByName)
 	if errors.Is(err, sql.ErrNoRows) {
 		return s.requireDose(ctx, medicationID, elderID, scheduled)
 	}
@@ -219,6 +231,8 @@ func (s *Service) MarkTaken(ctx context.Context, medicationID, elderID, schedule
 	_ = s.events.Publish(ctx, "medication.taken", medicationID, map[string]any{
 		"medication_id": medicationID, "medication_name": medName,
 		"elder_id": elderID, "scheduled_time": scheduled,
+		"confirmed_by": by.UserID, "confirmed_by_name": confirmedByName,
+		"confirmation_method": by.Method,
 	})
 	return nil
 }

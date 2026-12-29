@@ -21,7 +21,9 @@ import androidx.compose.ui.unit.sp
 import com.dearly.app.domain.model.DoseStatus
 import com.dearly.app.domain.model.MedicationLog
 import com.dearly.app.ui.doseTime
+import com.dearly.app.ui.isDue
 import com.dearly.app.ui.label
+import java.time.Instant
 
 @Composable
 internal fun DailySchedule(
@@ -99,13 +101,13 @@ internal fun DailySchedule(
             }
         }
         items(visible, key = MedicationLog::id) { log ->
-            DoseEntry(log, busy, onConfirm)
+            DoseEntry(log, busy, family, onConfirm.takeIf { !family || log.isDue(Instant.now()) })
         }
     }
 }
 
 @Composable
-private fun DoseEntry(log: MedicationLog, busy: Boolean, onConfirm: ((MedicationLog) -> Unit)?) {
+private fun DoseEntry(log: MedicationLog, busy: Boolean, family: Boolean, onConfirm: ((MedicationLog) -> Unit)?) {
     val (tint, bg, icon) = when (log.status) {
         DoseStatus.TAKEN -> Triple(Color(0xFF137050), Color(0xFFDAF5EB), Icons.Outlined.Check)
         DoseStatus.MISSED -> Triple(AlertInk, Color(0xFFFFE7DF), Icons.Outlined.PriorityHigh)
@@ -131,7 +133,7 @@ private fun DoseEntry(log: MedicationLog, busy: Boolean, onConfirm: ((Medication
                 modifier = Modifier.padding(bottom = 14.dp).fillMaxWidth().heightIn(min = 54.dp).semantics {
                     contentDescription = "Xác nhận đã uống ${log.medicationName}, ${doseTime(log.scheduledTime)}"
                 }) {
-                Icon(Icons.Outlined.Mic, null)
+                Icon(if (family) Icons.Outlined.Check else Icons.Outlined.Mic, null)
                 Text("Xác nhận đã uống", Modifier.padding(start = 8.dp), fontSize = 17.sp)
             }
         }
