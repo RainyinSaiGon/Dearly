@@ -1,14 +1,14 @@
 package com.dearly.app.ui
 
+import com.dearly.app.domain.ScheduleZone
 import com.dearly.app.domain.model.DoseStatus
 import com.dearly.app.domain.model.MedicationLog
 import java.text.Normalizer
 import java.time.OffsetDateTime
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-// The API returns UTC instants. Match the default APP_TIMEZONE used to create schedules.
-private val scheduleClock = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.of("Asia/Ho_Chi_Minh"))
+// The API returns UTC instants.
+private val scheduleClock = DateTimeFormatter.ofPattern("HH:mm").withZone(ScheduleZone)
 private val clockInput = Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 
 internal fun doseTime(value: String): String = runCatching {

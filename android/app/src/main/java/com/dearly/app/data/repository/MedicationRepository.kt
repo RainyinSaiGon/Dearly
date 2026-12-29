@@ -13,12 +13,24 @@ import com.dearly.app.domain.model.DoseStatus
 import com.dearly.app.domain.model.MedicationLog
 import com.dearly.app.domain.model.Medication
 import com.dearly.app.domain.model.NewMedication
+import com.dearly.app.domain.scheduleDay
+import com.dearly.app.domain.startInstant
 import com.google.gson.Gson
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import retrofit2.HttpException
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/** The family changed the schedule, so the dose to confirm no longer exists. */
+class DoseNotFoundException :
+    Exception("Lịch thuốc vừa thay đổi nên chưa lưu được. Bác xem lại Lịch thuốc rồi xác nhận lại nhé.")
 
 @Singleton
 class MedicationRepository @Inject constructor(
@@ -44,8 +56,17 @@ class MedicationRepository @Inject constructor(
             }
         }
 
+    /** The day shown as today. Every refresh updates it, even without a connection. */
+    private val today = MutableStateFlow(scheduleDay())
+    private val refreshing = Mutex()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun observeTodayLogs(elderId: String): Flow<List<MedicationLog>> =
-        dao.observeTodayLogs(elderId).map { items ->
+        today.flatMapLatest { day ->
+            dao.observeLogs(
+                elderId, day.startInstant().epochSecond, day.plusDays(1).startInstant().epochSecond
+            )
+        }.map { items ->
             items.map {
                 MedicationLog(
                     id = it.id, medicationId = it.medicationId, medicationName = it.medicationName,
@@ -56,7 +77,9 @@ class MedicationRepository @Inject constructor(
             }
         }
 
-    suspend fun refresh(elderId: String?) {
+    // One at a time, so that an older answer never overwrites a newer one.
+    suspend fun refresh(elderId: String?): Unit = refreshing.withLock {
+        today.value = scheduleDay()
         val remote = api.medications(elderId)
         val resolvedElderId = elderId ?: remote.firstOrNull()?.elderId ?: return
         database.withTransaction {
@@ -106,16 +129,26 @@ class MedicationRepository @Inject constructor(
     }
 
     suspend fun markTaken(elderId: String?, log: MedicationLog, verificationGrant: String) {
-        api.markTaken(log.medicationId, verificationGrant, DoseRequest(elderId, log.scheduledTime))
+        try {
+            api.markTaken(log.medicationId, verificationGrant, DoseRequest(elderId, log.scheduledTime))
+        } catch (error: HttpException) {
+            if (error.code() != 404) throw error
+            refreshQuietly(elderId)
+            throw DoseNotFoundException()
+        }
         dao.markLogTaken(log.id)
         // The dose is saved at this point. A failed refresh must not look like a
         // failed confirmation, because the elder might take the dose again.
+        refreshQuietly(elderId)
+    }
+
+    suspend fun refreshQuietly(elderId: String?) {
         try {
             refresh(elderId)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            Log.w("MedicationRepository", "Dose saved, but the schedule was not refreshed", error)
+            Log.w("MedicationRepository", "The schedule was not refreshed", error)
         }
     }
 }
