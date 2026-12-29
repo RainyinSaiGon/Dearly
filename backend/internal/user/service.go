@@ -88,7 +88,7 @@ func (s *Service) GetByID(ctx context.Context, userID string) (*Profile, error) 
 		       u.avatar_url, ep.health_status_override,
 		       COUNT(ml.id) FILTER (
 		         WHERE ml.scheduled_time >= $2 AND ml.scheduled_time < $3
-		           AND ml.status='PENDING' AND ml.scheduled_time < NOW()
+		           AND ml.status='MISSED'
 		       )::int
 		FROM users u
 		LEFT JOIN elder_profiles ep ON ep.user_id=u.id

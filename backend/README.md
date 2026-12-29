@@ -68,6 +68,11 @@ Medication dose logs are generated idempotently for the current and next local d
 the notification worker. `APP_TIMEZONE` controls all medication day boundaries and
 defaults to `Asia/Ho_Chi_Minh`.
 
+The worker marks a dose as `MISSED` when it is not confirmed within 60 minutes, or within ten
+minutes after a later snooze ends, and alerts each linked caregiver once. A missed dose can still
+be confirmed. Doses created after their own time, such as a morning slot of a medicine added in
+the afternoon, are never marked as missed.
+
 ## Kafka contract
 
 All records use topic `dearly.domain-events` and this envelope:
