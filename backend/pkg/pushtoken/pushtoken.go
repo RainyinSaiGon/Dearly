@@ -7,14 +7,16 @@ import (
 )
 
 // Assign gives the token to the user and takes it from any other account.
-func Assign(ctx context.Context, tx *sql.Tx, userID, token string) error {
+// buildsReminders tells whether the app on that phone shows reminders itself.
+func Assign(ctx context.Context, tx *sql.Tx, userID, token string, buildsReminders bool) error {
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE users SET fcm_token=NULL, updated_at=NOW()
 		WHERE fcm_token=$2 AND id<>$1`, userID, token); err != nil {
 		return err
 	}
 	result, err := tx.ExecContext(ctx, `
-		UPDATE users SET fcm_token=NULLIF($2,''), updated_at=NOW() WHERE id=$1`, userID, token)
+		UPDATE users SET fcm_token=NULLIF($2,''), phone_builds_reminders=$3, updated_at=NOW()
+		WHERE id=$1`, userID, token, buildsReminders)
 	if err != nil {
 		return err
 	}

@@ -97,6 +97,10 @@ All records use topic `dearly.domain-events` and this envelope:
 
 Events currently cover sessions, contacts, medications, and voice operations. The notification worker consumes medication events with the consumer group `notification-worker`; processed event IDs are recorded for idempotency. Caregiver alerts that fail for a temporary reason are retried for about eight minutes, without repeating those already sent.
 
+`POST /notifications/register` takes `fcm_token` and, from app versions that show reminders themselves,
+`builds_reminders: true`. Those phones get reminders as data only, so that the app can add the "Đã uống"
+and "Nhắc lại" buttons. Older versions would ignore such a message, so they get the kind that Android shows.
+
 A push token belongs to at most one user. Logout accepts an optional `fcm_token` and removes that phone from the account; tokens that Firebase reports as unregistered are removed as well.
 
 Kafka is intentionally asynchronous. REST commands commit their authoritative state to PostgreSQL first, so Android receives a deterministic result even when notification delivery is delayed.

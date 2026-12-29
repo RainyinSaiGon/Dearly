@@ -6,13 +6,16 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	firebase "firebase.google.com/go/v4"
+	"github.com/dearly/backend/internal/auth"
 	"github.com/dearly/backend/pkg/database/dbtest"
 	"github.com/dearly/backend/pkg/events"
+	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"google.golang.org/api/option"
 )
@@ -22,13 +25,21 @@ type fakeFCM struct {
 	failures  map[string]string
 	delivered map[string]int
 	lastData  map[string]string
+	// Whether Android itself would show the last message.
+	lastShownByAndroid bool
+	lastPriority       string
 }
 
 func (f *fakeFCM) RoundTrip(request *http.Request) (*http.Response, error) {
 	var body struct {
 		Message struct {
-			Token string            `json:"token"`
-			Data  map[string]string `json:"data"`
+			Token        string            `json:"token"`
+			Data         map[string]string `json:"data"`
+			Notification *struct{}         `json:"notification"`
+			Android      struct {
+				Priority     string    `json:"priority"`
+				Notification *struct{} `json:"notification"`
+			} `json:"android"`
 		} `json:"message"`
 	}
 	if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
@@ -39,6 +50,8 @@ func (f *fakeFCM) RoundTrip(request *http.Request) (*http.Response, error) {
 	case "":
 		f.delivered[body.Message.Token]++
 		f.lastData = body.Message.Data
+		f.lastShownByAndroid = body.Message.Notification != nil || body.Message.Android.Notification != nil
+		f.lastPriority = body.Message.Android.Priority
 	case "UNREGISTERED":
 		status, reply = http.StatusNotFound, fcmError("NOT_FOUND", code)
 	case "INVALID_ARGUMENT":
@@ -196,7 +209,7 @@ func TestRegisterTokenTakesItFromPreviousUser(t *testing.T) {
 	current := dbtest.AddUser(t, db, "CAREGIVER", "")
 
 	for range 2 {
-		if err := service.RegisterToken(context.Background(), current, "phone"); err != nil {
+		if err := service.RegisterToken(context.Background(), current, "phone", true); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -250,5 +263,41 @@ func TestConfirmingCaregiverIsNotAlerted(t *testing.T) {
 	}
 	if got := takenMessage("Amlodipine", "CAREGIVER", "Lan"); got != "Lan đã xác nhận liều Amlodipine" {
 		t.Errorf("message = %q", got)
+	}
+}
+
+func TestReminderKindFollowsTheApp(t *testing.T) {
+	service, db, fcm := newTestService(t, nil)
+	elder := dbtest.AddUser(t, db, "ELDER", "")
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.Use(func(c *gin.Context) { c.Set(auth.ContextUserID, elder) })
+	NewHandler(service).RegisterRoutes(router.Group("/notifications"))
+	scheduled := time.Date(2026, 12, 29, 1, 0, 0, 0, time.UTC)
+	for _, step := range []struct {
+		name, body     string
+		shownByAndroid bool
+	}{
+		{"old app", `{"fcm_token":"phone"}`, true},
+		{"new app on the same phone", `{"fcm_token":"phone","builds_reminders":true}`, false},
+		{"old app again", `{"fcm_token":"phone"}`, true},
+	} {
+		recorder := httptest.NewRecorder()
+		router.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/notifications/register", strings.NewReader(step.body)))
+		if recorder.Code != http.StatusNoContent {
+			t.Fatalf("%s: register = %d", step.name, recorder.Code)
+		}
+		if err := service.SendMedicationReminder(context.Background(), elder, "medicine", "Amlodipine", scheduled); err != nil {
+			t.Fatal(err)
+		}
+		if fcm.lastShownByAndroid != step.shownByAndroid || fcm.lastPriority != "high" {
+			t.Errorf("%s: shown by Android = %v, priority %q", step.name, fcm.lastShownByAndroid, fcm.lastPriority)
+		}
+		if fcm.lastData["medication_id"] != "medicine" || fcm.lastData["scheduled_time"] != "2026-12-29T01:00:00Z" {
+			t.Errorf("%s: data = %v", step.name, fcm.lastData)
+		}
+		if hasText := fcm.lastData["title"] != "" && strings.Contains(fcm.lastData["body"], "Amlodipine"); hasText == step.shownByAndroid {
+			t.Errorf("%s: data = %v", step.name, fcm.lastData)
+		}
 	}
 }

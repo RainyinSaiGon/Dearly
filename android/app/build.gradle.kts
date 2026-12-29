@@ -76,6 +76,8 @@ android {
     testOptions {
         // Lets unit tests run code that calls android.util.Log.
         unitTests.isReturnDefaultValues = true
+        // Lets them load icons and colours, which notifications need.
+        unitTests.isIncludeAndroidResources = true
     }
 
     buildFeatures {

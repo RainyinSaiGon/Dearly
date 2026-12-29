@@ -27,9 +27,11 @@ class DearlyMessagingService : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
-        val notification = message.notification ?: return
         if (tokenStore.accessToken() == null) return
-        DearlyNotifications.show(this, notification.title, notification.body, message.data)
+        val title = message.notification?.title ?: message.data["title"]
+        val body = message.notification?.body ?: message.data["body"]
+        if (title == null && body == null) return
+        DearlyNotifications.show(this, title, body, message.data)
     }
 
     override fun onDestroy() {

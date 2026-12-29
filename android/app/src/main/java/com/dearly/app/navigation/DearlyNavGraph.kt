@@ -40,7 +40,9 @@ import com.dearly.app.ui.elder.ElderMedicationScreen
 import com.dearly.app.ui.elder.ElderSettingScreen
 import com.dearly.app.ui.DearlyViewModel
 import com.dearly.app.ui.components.ReminderPermission
+import com.dearly.app.domain.DoseKey
 import com.dearly.app.domain.PhoneNumberNormalizer
+import com.dearly.app.service.DearlyNotifications
 import com.dearly.app.domain.model.UserRole
 import com.dearly.app.R
 import com.google.android.gms.auth.api.signin.GoogleSignIn
@@ -59,7 +61,9 @@ import java.util.concurrent.TimeUnit
 fun DearlyNavGraph(
     navController: NavHostController = rememberNavController(),
     startDestination: String = Screen.Onboarding.route,
-    viewModel: DearlyViewModel = hiltViewModel()
+    viewModel: DearlyViewModel = hiltViewModel(),
+    doseToConfirm: DoseKey? = null,
+    onDoseOpened: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val contacts by viewModel.contacts.collectAsState()
@@ -230,6 +234,16 @@ fun DearlyNavGraph(
             viewModel.sessionExpiredShown()
         }
     }
+    LaunchedEffect(doseToConfirm, uiState.sessionRole) {
+        if (doseToConfirm == null) return@LaunchedEffect
+        // The medication screen opens the dose. Nobody else can confirm a reminder.
+        if (uiState.sessionRole == UserRole.ELDER) {
+            navController.navigate(Screen.ElderMedications.route) { launchSingleTop = true }
+        } else {
+            onDoseOpened()
+        }
+    }
+    LaunchedEffect(medicationLogs) { DearlyNotifications.clearTaken(context, medicationLogs) }
     val resolvedStartDestination = if (startDestination == Screen.Onboarding.route) {
         when (uiState.sessionRole) {
             UserRole.CAREGIVER -> Screen.CaregiverActivity.route
@@ -463,6 +477,8 @@ fun DearlyNavGraph(
             }
             ElderMedicationScreen(
                 logs = medicationLogs,
+                doseToConfirm = doseToConfirm,
+                onDoseOpened = onDoseOpened,
                 busy = uiState.busy,
                 error = uiState.error,
                 onVerifyTaken = viewModel::verifyAndMarkTaken,

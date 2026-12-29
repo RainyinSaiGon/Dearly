@@ -137,7 +137,7 @@ func (s *Service) Update(ctx context.Context, userID string, updates Updates) (*
 		return nil, fmt.Errorf("update profile: %w", err)
 	}
 	if updates.FCMToken != nil {
-		if err := pushtoken.Assign(ctx, tx, userID, *updates.FCMToken); err != nil {
+		if err := pushtoken.Assign(ctx, tx, userID, *updates.FCMToken, false); err != nil {
 			return nil, fmt.Errorf("update push token: %w", err)
 		}
 	}

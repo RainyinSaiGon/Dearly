@@ -97,7 +97,11 @@ data class PinRequest(
     @SerializedName("current_pin") val currentPin: String?
 )
 
-data class FcmTokenRequest(@SerializedName("fcm_token") val fcmToken: String)
+data class FcmTokenRequest(
+    @SerializedName("fcm_token") val fcmToken: String,
+    /** Asks for reminders as data, which this app shows with buttons. */
+    @SerializedName("builds_reminders") val buildsReminders: Boolean = true
+)
 
 data class VoiceEnrollmentDto(
     @SerializedName("phrase_index") val phraseIndex: Int,

@@ -90,6 +90,8 @@ class DearlyViewModel @Inject constructor(
                 _uiState.value = AppUiState(sessionExpired = true)
             }
         }
+        // The app may have been updated since the phone was registered.
+        if (authRepository.hasSession()) viewModelScope.launch { authRepository.registerPhone() }
         if (authRepository.role() == UserRole.CAREGIVER.name) {
             launch {
                 val elders = authRepository.elders()

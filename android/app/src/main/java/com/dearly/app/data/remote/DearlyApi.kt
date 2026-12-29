@@ -75,6 +75,9 @@ interface DearlyApi {
         @Body request: DoseRequest
     )
 
+    @POST("medications/{id}/snooze")
+    suspend fun snooze(@Path("id") medicationId: String, @Body request: DoseRequest)
+
     @Multipart
     @POST("voice/enroll")
     suspend fun enrollVoice(
